@@ -1,0 +1,6 @@
+{
+  "name": "Apex Pitwall",
+  "description": "Deep mobile-first motorsport commissioner simulator with live telemetry race simulation, regulations voting, cost caps, team finances, driver market, and local JSON save export/import.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

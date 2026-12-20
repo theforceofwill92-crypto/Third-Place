@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Apex Pitwall</string>
+    <string name="app_subtitle">Racing Commissioner</string>
+    <string name="nav_pitwall">Pitwall</string>
+    <string name="nav_race">Race</string>
+    <string name="nav_grid">Grid</string>
+    <string name="nav_office">Office</string>
+    <string name="nav_system">Save</string>
+    <string name="hero_banner_desc">Night Grand Prix pit wall command center</string>
+    <string name="circuit_banner_desc">Twilight aerial circuit apex view</string>
+    <string name="action_advance_weekend">Simulate Weekend</string>
+    <string name="action_next_season">Advance to Next Season</string>
+    <string name="action_export_json">Export JSON Save</string>
+    <string name="action_import_json">Import JSON Save</string>
+    <string name="action_reset_league">Reset Championship</string>
+    <string name="empty_history">No completed Grands Prix yet. Launch Round 1 to record telemetry.</string>
+</resources>
+
