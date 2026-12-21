@@ -25,16 +25,20 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,11 +70,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.ui.screens.CommissionerOfficeScreen
-import com.example.ui.screens.GridDirectoryScreen
-import com.example.ui.screens.PitwallHomeScreen
-import com.example.ui.screens.RaceWeekendScreen
-import com.example.ui.screens.SaveArchiveScreen
+import com.example.data.CrisisLibrary
+import com.example.ui.components.PaddockMenuSheet
+import com.example.ui.components.TopTelemetryBar
+import com.example.ui.navigation.ScreenRouter
+import com.example.ui.screens.CommissionerDebugDrawer
+import com.example.ui.screens.CrisisModal
 import com.example.ui.screens.SetupModal
 import com.example.ui.theme.ApexPitwallTheme
 import com.example.ui.theme.ApexRed
@@ -81,7 +86,6 @@ import com.example.ui.theme.Slate900
 import com.example.ui.theme.Slate925
 import com.example.ui.theme.Slate950
 import com.example.ui.theme.TelemetryCyan
-import com.example.viewmodel.LeagueUiState
 import com.example.viewmodel.LeagueViewModel
 import com.example.viewmodel.LiveRacePhase
 import com.example.viewmodel.PitwallTab
@@ -94,9 +98,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         setContent {
-            ApexPitwallTheme {
-                ApexPitwallApp()
-            }
+            ApexPitwallTheme { ApexPitwallApp() }
         }
     }
 }
@@ -107,7 +109,7 @@ private data class NavDestination(
     val unselectedIcon: ImageVector,
 )
 
-private val navDestinations = listOf(
+private val bottomNavDestinations = listOf(
     NavDestination(PitwallTab.HOME, Icons.Filled.Home, Icons.Outlined.Home),
     NavDestination(PitwallTab.RACE, Icons.Filled.Flag, Icons.Outlined.Flag),
     NavDestination(PitwallTab.GRID, Icons.Filled.Groups, Icons.Outlined.Groups),
@@ -115,47 +117,38 @@ private val navDestinations = listOf(
     NavDestination(PitwallTab.SAVE, Icons.Filled.Save, Icons.Outlined.Save),
 )
 
+private val railNavDestinations = listOf(
+    NavDestination(PitwallTab.HOME, Icons.Filled.Home, Icons.Outlined.Home),
+    NavDestination(PitwallTab.RACE, Icons.Filled.Flag, Icons.Outlined.Flag),
+    NavDestination(PitwallTab.GRID, Icons.Filled.Groups, Icons.Outlined.Groups),
+    NavDestination(PitwallTab.ACADEMY, Icons.Filled.School, Icons.Outlined.School),
+    NavDestination(PitwallTab.MEDIA, Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
+    NavDestination(PitwallTab.OFFICE, Icons.Filled.Gavel, Icons.Outlined.Gavel),
+    NavDestination(PitwallTab.SAVE, Icons.Filled.Save, Icons.Outlined.Save),
+)
+
 @Composable
-fun ApexPitwallApp(
-    viewModel: LeagueViewModel = viewModel(),
-) {
+fun ApexPitwallApp(viewModel: LeagueViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(uiState.statusBannerMessage) {
         val msg = uiState.statusBannerMessage
         if (!msg.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(
-                message = msg,
-                duration = SnackbarDuration.Short,
-            )
+            snackbarHostState.showSnackbar(message = msg, duration = SnackbarDuration.Short)
             viewModel.dismissBanner()
         }
     }
 
     if (uiState.selectedTab != PitwallTab.HOME) {
-        BackHandler {
-            viewModel.selectTab(PitwallTab.HOME)
-        }
+        BackHandler { viewModel.selectTab(PitwallTab.HOME) }
     }
 
     if (uiState.isLoading) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Slate950),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+        Box(modifier = Modifier.fillMaxSize().background(Slate950), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(color = ApexRed, strokeWidth = 3.dp)
-                Text(
-                    text = "BOOTING TELEMETRY...",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = TelemetryCyan,
-                )
+                Text("BOOTING TELEMETRY...", style = MaterialTheme.typography.labelLarge, color = TelemetryCyan)
             }
         }
         return
@@ -167,19 +160,41 @@ fun ApexPitwallApp(
             initialDiscipline = uiState.league.discipline,
             initialEra = uiState.league.startingEra,
             initialArchetype = uiState.league.archetype,
-            onDismiss = { viewModel.dismissSetupModal() },
-            onLaunchSeries = { name, disc, era, arch ->
-                viewModel.startNewSeries(name, disc, era, arch)
-            },
+            onDismiss = viewModel::dismissSetupModal,
+            onLaunchSeries = viewModel::startNewSeries,
         )
         return
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Slate950),
-    ) {
+    val activeRichCrisis = if (uiState.showRichCrisisModal) CrisisLibrary.findById(uiState.league.commercial.activeRichCrisisId) else null
+    if (activeRichCrisis != null) {
+        CrisisModal(
+            scenario = activeRichCrisis,
+            onSelectChoice = { choiceId -> viewModel.resolveRichCrisis(activeRichCrisis.id, choiceId) },
+            onDefer = viewModel::deferRichCrisis,
+        )
+    }
+
+    if (uiState.showDebugDrawer) {
+        CommissionerDebugDrawer(
+            onDismiss = { viewModel.setDebugDrawerOpen(false) },
+            onInjectTreasury = viewModel::injectTreasury,
+            onForceWetWeather = viewModel::forceWetNextRace,
+            onSkipToFinale = viewModel::skipToSeasonFinale,
+            onTriggerCrisis = viewModel::triggerDebugCrisis,
+        )
+    }
+
+    if (uiState.showPaddockMenu) {
+        PaddockMenuSheet(
+            league = uiState.league,
+            activeTab = uiState.selectedTab,
+            onSelectTab = viewModel::selectTab,
+            onDismiss = { viewModel.setPaddockMenuOpen(false) },
+        )
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Slate950)) {
         val useRail = maxWidth >= 600.dp
 
         Scaffold(
@@ -191,33 +206,18 @@ fun ApexPitwallApp(
                     hostState = snackbarHostState,
                     modifier = Modifier.padding(bottom = if (useRail) 16.dp else 4.dp),
                 ) { data ->
-                    Snackbar(
-                        containerColor = Slate900,
-                        contentColor = PureWhite,
-                        actionColor = TelemetryCyan,
-                        snackbarData = data,
-                    )
+                    Snackbar(containerColor = Slate900, contentColor = PureWhite, actionColor = TelemetryCyan, snackbarData = data)
                 }
             },
             bottomBar = {
                 if (!useRail) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Slate925),
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth().background(Slate925)) {
                         HorizontalDivider(color = Slate800, thickness = 1.dp)
-                        NavigationBar(
-                            containerColor = Slate925,
-                            tonalElevation = 0.dp,
-                            windowInsets = WindowInsets.navigationBars,
-                        ) {
-                            navDestinations.forEach { dest ->
-                                val selected = uiState.selectedTab == dest.tab
-                                val badgeCount = when (dest.tab) {
-                                    PitwallTab.OFFICE -> uiState.league.pendingIncidentCount
-                                    else -> 0
-                                }
+                        NavigationBar(containerColor = Slate925, tonalElevation = 0.dp, windowInsets = WindowInsets.navigationBars) {
+                            bottomNavDestinations.forEach { dest ->
+                                val selected = uiState.selectedTab == dest.tab ||
+                                    (dest.tab == PitwallTab.OFFICE && (uiState.selectedTab == PitwallTab.ACADEMY || uiState.selectedTab == PitwallTab.MEDIA))
+                                val badgeCount = if (dest.tab == PitwallTab.OFFICE) uiState.league.pendingIncidentCount else 0
                                 val isLiveRace = dest.tab == PitwallTab.RACE && uiState.liveRacePhase is LiveRacePhase.Running
                                 NavigationBarItem(
                                     selected = selected,
@@ -227,12 +227,7 @@ fun ApexPitwallApp(
                                         BadgedBox(
                                             badge = {
                                                 when {
-                                                    badgeCount > 0 -> Badge(
-                                                        containerColor = ApexRed,
-                                                        contentColor = PureWhite,
-                                                    ) {
-                                                        Text(badgeCount.toString())
-                                                    }
+                                                    badgeCount > 0 -> Badge(containerColor = ApexRed, contentColor = PureWhite) { Text(badgeCount.toString()) }
                                                     isLiveRace -> Badge(containerColor = TelemetryCyan)
                                                 }
                                             },
@@ -247,9 +242,7 @@ fun ApexPitwallApp(
                                     label = {
                                         Text(
                                             text = dest.tab.label,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            ),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
                                             maxLines = 1,
                                         )
                                     },
@@ -267,20 +260,13 @@ fun ApexPitwallApp(
                 }
             },
         ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .windowInsetsPadding(WindowInsets.statusBars),
-            ) {
+            Row(modifier = Modifier.fillMaxSize().padding(innerPadding).windowInsetsPadding(WindowInsets.statusBars)) {
                 if (useRail) {
                     NavigationRail(
                         containerColor = Slate925,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .windowInsetsPadding(WindowInsets.navigationBars),
+                        modifier = Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.navigationBars),
                     ) {
-                        navDestinations.forEach { dest ->
+                        railNavDestinations.forEach { dest ->
                             val selected = uiState.selectedTab == dest.tab
                             val badgeCount = if (dest.tab == PitwallTab.OFFICE) uiState.league.pendingIncidentCount else 0
                             NavigationRailItem(
@@ -289,17 +275,10 @@ fun ApexPitwallApp(
                                 icon = {
                                     BadgedBox(
                                         badge = {
-                                            if (badgeCount > 0) {
-                                                Badge(containerColor = ApexRed, contentColor = PureWhite) {
-                                                    Text(badgeCount.toString())
-                                                }
-                                            }
+                                            if (badgeCount > 0) Badge(containerColor = ApexRed, contentColor = PureWhite) { Text(badgeCount.toString()) }
                                         },
                                     ) {
-                                        Icon(
-                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = dest.tab.label,
-                                        )
+                                        Icon(if (selected) dest.selectedIcon else dest.unselectedIcon, contentDescription = dest.tab.label)
                                     }
                                 },
                                 label = { Text(dest.tab.label, style = MaterialTheme.typography.labelSmall) },
@@ -316,93 +295,22 @@ fun ApexPitwallApp(
                     VerticalDivider(color = Slate800, thickness = 1.dp)
                 }
 
-                Box(
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
+                Column(modifier = Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    TopTelemetryBar(
+                        league = uiState.league,
+                        onOpenPaddockMenu = { viewModel.setPaddockMenuOpen(true) },
+                        onOpenDebugDrawer = { viewModel.setDebugDrawerOpen(true) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Crossfade(
                         targetState = uiState.selectedTab,
-                        modifier = Modifier.fillMaxSize().widthIn(max = 720.dp),
+                        modifier = Modifier.weight(1f).fillMaxWidth().widthIn(max = 720.dp),
                         label = "tab_crossfade",
                     ) { tab ->
-                        ScreenRouter(
-                            tab = tab,
-                            uiState = uiState,
-                            viewModel = viewModel,
-                        )
+                        ScreenRouter(tab = tab, uiState = uiState, viewModel = viewModel)
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ScreenRouter(
-    tab: PitwallTab,
-    uiState: LeagueUiState,
-    viewModel: LeagueViewModel,
-) {
-    when (tab) {
-        PitwallTab.HOME -> PitwallHomeScreen(
-            league = uiState.league,
-            onGoToRace = { viewModel.selectTab(PitwallTab.RACE) },
-            onQuickSimulateRace = {
-                viewModel.selectTab(PitwallTab.RACE)
-                viewModel.startLiveRace(instantFinish = true)
-            },
-            onGoToGrid = { viewModel.selectTab(PitwallTab.GRID) },
-            onGoToOffice = { viewModel.selectTab(PitwallTab.OFFICE) },
-            onResolveCrisis = { enforceReform -> viewModel.resolveCrisis(enforceReform) },
-            onAdvanceNextSeason = { viewModel.advanceToNextSeason() },
-        )
-
-        PitwallTab.RACE -> RaceWeekendScreen(
-            league = uiState.league,
-            livePhase = uiState.liveRacePhase,
-            onRunQualifying = { viewModel.runQualifying() },
-            onStartLiveRace = { instant -> viewModel.startLiveRace(instant) },
-            onTogglePause = { viewModel.togglePauseLiveRace() },
-            onSetSpeed = { speed -> viewModel.setLiveRaceSpeed(speed) },
-            onSkipToFlag = { viewModel.skipToChequeredFlag() },
-            onAcknowledgeFinished = { viewModel.acknowledgeFinishedRace() },
-            onGoToStewards = { viewModel.selectTab(PitwallTab.OFFICE) },
-            onResolveLiveIncident = { id, ruling -> viewModel.resolveLiveIncident(id, ruling) },
-            onAdvanceNextSeason = { viewModel.advanceToNextSeason() },
-        )
-
-        PitwallTab.GRID -> GridDirectoryScreen(
-            league = uiState.league,
-            onUpdateTeamSpecs = { team -> viewModel.updateTeamSpecs(team) },
-            onAssignDriver = { driverId, teamId -> viewModel.assignDriver(driverId, teamId) },
-        )
-
-        PitwallTab.OFFICE -> CommissionerOfficeScreen(
-            league = uiState.league,
-            onRuleIncident = { id, ruling -> viewModel.ruleOnIncident(id, ruling) },
-            onResolveRegulation = { id, enact -> viewModel.resolveRegulation(id, enact) },
-            onProposeRegulation = { tpl -> viewModel.proposeRegulation(tpl) },
-            onApplyTeamBop = { id, kg, pct -> viewModel.applyTeamBop(id, kg, pct) },
-            onAutoBalanceBop = { viewModel.autoBalanceBop() },
-            onResetAllBop = { viewModel.resetAllBop() },
-            onIssueCostCapSanction = { id, sanction -> viewModel.issueCostCapSanction(id, sanction) },
-            onMoveTrack = { id, up -> viewModel.moveTrack(id, up) },
-            onToggleTrackCancelled = { id -> viewModel.toggleTrackCancelled(id) },
-            onSignTrackContract = { id, years, feeM -> viewModel.signTrackContract(id, years, feeM) },
-            onUpdateSettings = { settings -> viewModel.updateLeagueSettings(settings) },
-            onApplyRuleTemplate = { disc -> viewModel.applyRuleTemplate(disc) },
-            onUpdateArchetype = { arch -> viewModel.updateArchetype(arch) },
-        )
-
-        PitwallTab.SAVE -> SaveArchiveScreen(
-            league = uiState.league,
-            saveSizeBytes = uiState.saveSizeBytes,
-            onExportJson = { viewModel.exportSaveJson() },
-            onImportJson = { json -> viewModel.importSaveJson(json) },
-            onResetChampionship = { viewModel.resetChampionship() },
-            onStartSeriesPreset = { preset -> viewModel.startSeriesPreset(preset) },
-            onOpenSetupWizard = { viewModel.openSetupModal() },
-            onShowMessage = { msg -> viewModel.showBanner(msg) },
-        )
     }
 }

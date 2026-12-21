@@ -431,6 +431,7 @@ data class LeagueState(
     val seasonHistory: List<SeasonArchiveEntry> = emptyList(),
     val lastSavedTimestamp: Long = System.currentTimeMillis(),
     val commissionerReputation: Int = 82,
+    val commercial: CommercialState = CommercialState(),
 ) {
     val nextTrack: Track?
         get() = calendar.drop(currentRoundIndex).firstOrNull { !it.isCancelled }

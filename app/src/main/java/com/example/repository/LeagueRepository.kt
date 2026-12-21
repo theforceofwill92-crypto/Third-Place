@@ -16,45 +16,118 @@ class LeagueRepository(private val context: Context) {
         .build()
 
     private val adapter = moshi.adapter(LeagueState::class.java).indent("  ")
+    private val prefs = context.getSharedPreferences("apex_pitwall_prefs", Context.MODE_PRIVATE)
 
-    private val saveFile: File
+    val slotIds: List<String> = (1..MAX_SLOTS).map { "slot_$it" }
+
+    private val legacySaveFile: File
         get() = File(context.filesDir, "apex_pitwall_save_v1.json")
 
-    fun hasSaveFile(): Boolean = saveFile.exists()
+    private fun slotFile(slotId: String): File =
+        File(context.filesDir, "apex_pitwall_${slotId}.json")
 
-    suspend fun loadExisting(): LeagueState? = withContext(Dispatchers.IO) {
-        try {
-            if (saveFile.exists()) {
-                val raw = saveFile.readText(Charsets.UTF_8)
-                val parsed = adapter.fromJson(raw)
-                if (parsed != null && parsed.teams.isNotEmpty() && parsed.drivers.isNotEmpty() && parsed.calendar.isNotEmpty()) {
-                    return@withContext parsed
-                }
-            }
-        } catch (_: Exception) {
-            // Corrupt save triggers fresh setup flow safely
+    fun getActiveSlotId(): String =
+        prefs.getString(KEY_ACTIVE_SLOT, slotIds.first())
+            ?.takeIf { it in slotIds }
+            ?: slotIds.first()
+
+    fun setActiveSlotId(slotId: String) {
+        if (slotId in slotIds) {
+            prefs.edit().putString(KEY_ACTIVE_SLOT, slotId).apply()
         }
-        null
+    }
+
+    private fun migrateLegacyIfNeeded() {
+        val slot1 = slotFile("slot_1")
+        if (legacySaveFile.exists() && slotIds.none { slotFile(it).exists() }) {
+            try {
+                legacySaveFile.copyTo(slot1, overwrite = false)
+                setActiveSlotId("slot_1")
+            } catch (_: Exception) {
+                // Keep legacy file untouched on copy error
+            }
+        }
+    }
+
+    fun hasSaveFile(): Boolean {
+        migrateLegacyIfNeeded()
+        return slotIds.any { slotFile(it).exists() }
+    }
+
+    suspend fun loadExisting(slotId: String = getActiveSlotId()): LeagueState? = withContext(Dispatchers.IO) {
+        migrateLegacyIfNeeded()
+        loadFromFile(slotFile(slotId)) ?: if (slotId == "slot_1") loadFromFile(legacySaveFile) else null
+    }
+
+    private fun loadFromFile(file: File): LeagueState? {
+        return try {
+            if (!file.exists()) return null
+            val raw = file.readText(Charsets.UTF_8)
+            val parsed = adapter.fromJson(raw)
+            if (parsed != null && parsed.teams.isNotEmpty() && parsed.drivers.isNotEmpty() && parsed.calendar.isNotEmpty()) {
+                parsed
+            } else null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     suspend fun loadOrCreate(): LeagueState = withContext(Dispatchers.IO) {
         loadExisting() ?: StarterDatabase.createInitialLeague().also { save(it) }
     }
 
-    suspend fun save(state: LeagueState) = withContext(Dispatchers.IO) {
+    suspend fun save(state: LeagueState, slotId: String = getActiveSlotId()) = withContext(Dispatchers.IO) {
         try {
+            val target = slotFile(slotId)
             val payload = adapter.toJson(state.copy(lastSavedTimestamp = System.currentTimeMillis()))
-            val temp = File(context.filesDir, "apex_pitwall_save_v1.tmp")
+            val temp = File(context.filesDir, "apex_pitwall_${slotId}.tmp")
             temp.writeText(payload, Charsets.UTF_8)
-            temp.renameTo(saveFile)
+            temp.renameTo(target)
+            setActiveSlotId(slotId)
         } catch (_: Exception) {
             // Fail gracefully without crashing UI
         }
     }
 
-    fun exportToJson(state: LeagueState): String {
-        return adapter.toJson(state.copy(lastSavedTimestamp = System.currentTimeMillis()))
+    suspend fun listSlots(): List<SaveSlotMeta> = withContext(Dispatchers.IO) {
+        migrateLegacyIfNeeded()
+        val activeId = getActiveSlotId()
+        slotIds.mapIndexed { idx, id ->
+            val file = slotFile(id)
+            val state = loadFromFile(file)
+            if (state != null) {
+                SaveSlotMeta(
+                    slotId = id,
+                    slotNumber = idx + 1,
+                    isOccupied = true,
+                    isActive = id == activeId,
+                    seriesName = state.settings.leagueName,
+                    discipline = state.discipline,
+                    season = state.season,
+                    completedRounds = state.completedRaces.size,
+                    totalRounds = state.totalActiveRounds,
+                    sizeBytes = file.length(),
+                    lastSavedTimestamp = state.lastSavedTimestamp,
+                )
+            } else {
+                SaveSlotMeta(
+                    slotId = id,
+                    slotNumber = idx + 1,
+                    isOccupied = false,
+                    isActive = id == activeId,
+                )
+            }
+        }
     }
+
+    suspend fun deleteSlot(slotId: String): Boolean = withContext(Dispatchers.IO) {
+        if (slotId !in slotIds) return@withContext false
+        val file = slotFile(slotId)
+        if (file.exists()) file.delete() else false
+    }
+
+    fun exportToJson(state: LeagueState): String =
+        adapter.toJson(state.copy(lastSavedTimestamp = System.currentTimeMillis()))
 
     fun parseImportedJson(json: String): Result<LeagueState> {
         return try {
@@ -71,5 +144,13 @@ class LeagueRepository(private val context: Context) {
         }
     }
 
-    fun getSaveFileSizeBytes(): Long = if (saveFile.exists()) saveFile.length() else 0L
+    fun getSaveFileSizeBytes(slotId: String = getActiveSlotId()): Long {
+        val file = slotFile(slotId)
+        return if (file.exists()) file.length() else 0L
+    }
+
+    companion object {
+        const val MAX_SLOTS = 5
+        private const val KEY_ACTIVE_SLOT = "active_slot_id"
+    }
 }

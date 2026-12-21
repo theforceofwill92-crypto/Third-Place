@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.CrisisLibrary
 import com.example.engine.LeagueEngine
 import com.example.engine.TelemetryFormat
 import com.example.model.LeagueState
@@ -47,6 +48,7 @@ import com.example.model.PaddockNewsItem
 import com.example.ui.components.MetricTile
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusBadge
+import com.example.ui.components.TelemetryCard
 import com.example.ui.theme.ApexRed
 import com.example.ui.theme.CautionAmber
 import com.example.ui.theme.FastestPurple
@@ -67,6 +69,7 @@ fun PitwallHomeScreen(
     onGoToGrid: () -> Unit,
     onGoToOffice: () -> Unit,
     onResolveCrisis: (Boolean) -> Unit,
+    onOpenRichCrisis: () -> Unit,
     onAdvanceNextSeason: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -219,6 +222,34 @@ fun PitwallHomeScreen(
                         crisis = crisis,
                         onResolveCrisis = onResolveCrisis,
                     )
+                }
+                CrisisLibrary.findById(league.commercial.activeRichCrisisId)?.let { rc ->
+                    TelemetryCard(borderColor = ApexRed.copy(alpha = 0.75f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                StatusBadge(label = "PENDING CRISIS", accentColor = ApexRed, showDot = true)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(rc.title, style = MaterialTheme.typography.titleSmall, color = PureWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(onClick = onOpenRichCrisis)
+                                    .testTag("open_pending_crisis_btn"),
+                                color = ApexRed,
+                                shape = RoundedCornerShape(10.dp),
+                            ) {
+                                Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                                    Text("Respond", style = MaterialTheme.typography.labelLarge, color = PureWhite)
+                                }
+                            }
+                        }
+                    }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),

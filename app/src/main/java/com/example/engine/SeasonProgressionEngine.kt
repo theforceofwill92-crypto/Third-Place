@@ -135,7 +135,23 @@ object SeasonProgressionEngine {
             highlightColor = "CYAN",
         )
 
-        return state.copy(
+        val newMilestones = buildList {
+            add("S${state.season}: ${champDriver.fullName} crowned WDC (${champDriver.seasonPoints} pts) with ${champTeam.shortName}.")
+            if (archiveEntry.closestMarginPoints <= 12) {
+                add("S${state.season} Thriller: Title decided by just ${archiveEntry.closestMarginPoints} points!")
+            }
+            if (state.fanInterest >= 90) {
+                add("S${state.season} Boom: Peak global Fan Interest hit ${state.fanInterest}%.")
+            }
+            if (state.commissionerReputation >= 90) {
+                add("S${state.season} Mandate: Commissioner Approval soared to ${state.commissionerReputation}%.")
+            }
+            if (state.commercial.cashReserveM >= 100.0) {
+                add("S${state.season} Treasury: League reserves surpassed ${TelemetryFormat.moneyM(state.commercial.cashReserveM)}.")
+            }
+        }
+
+        val rolledOver = state.copy(
             season = nextSeason,
             currentRoundIndex = 0,
             seasonComplete = false,
@@ -148,7 +164,11 @@ object SeasonProgressionEngine {
             regulations = newProposals + state.regulations.filter { it.status == RegulationStatus.PASSED }.take(2),
             newsFeed = (listOf(newsItem) + state.newsFeed).take(30),
             seasonHistory = listOf(archiveEntry) + state.seasonHistory,
+            commercial = state.commercial.copy(
+                historicMilestones = (newMilestones + state.commercial.historicMilestones).take(24),
+            ),
             lastSavedTimestamp = System.currentTimeMillis(),
         )
+        return FeederSimulator.processOffSeasonFeederRollover(rolledOver)
     }
 }

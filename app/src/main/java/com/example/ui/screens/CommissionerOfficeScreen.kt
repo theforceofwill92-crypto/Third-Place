@@ -21,7 +21,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,7 +47,9 @@ import com.example.model.IncidentSeverity
 import com.example.model.IncidentStatus
 import com.example.model.LeagueSettings
 import com.example.model.LeagueState
+import com.example.model.RookieProspect
 import com.example.model.StewardRulingType
+import com.example.model.Track
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.TelemetryCard
@@ -72,15 +76,14 @@ fun CommissionerOfficeScreen(
     onAutoBalanceBop: () -> Unit,
     onResetAllBop: () -> Unit,
     onIssueCostCapSanction: (String, CostCapSanction) -> Unit,
-    onMoveTrack: (String, Boolean) -> Unit,
-    onToggleTrackCancelled: (String) -> Unit,
-    onSignTrackContract: (String, Int, Double) -> Unit,
+    onOpenAcademy: () -> Unit,
+    onOpenMediaHub: () -> Unit,
     onUpdateSettings: (LeagueSettings) -> Unit,
     onApplyRuleTemplate: (Discipline) -> Unit,
     onUpdateArchetype: (CommissionerArchetype) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=Stewards, 1=Regulations, 2=Calendar, 3=Rules
+    var selectedTab by remember { mutableIntStateOf(0) } // 0=Stewards, 1=Scrutineering, 2=Rules
     val driverMap = remember(league.drivers) { league.drivers.associateBy { it.id } }
     val teamMap = remember(league.teams) { league.teams.associateBy { it.id } }
 
@@ -99,21 +102,45 @@ fun CommissionerOfficeScreen(
                 eyebrow = "Governance & Code",
                 title = "Commissioner Office",
             )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpenAcademy).testTag("office_open_academy"),
+                    color = SectorGreen.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, SectorGreen.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Icon(Icons.Filled.School, contentDescription = "Open Academy", tint = SectorGreen, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Academy", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = SectorGreen)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpenMediaHub).testTag("office_open_media"),
+                    color = TelemetryCyan.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, TelemetryCyan.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Icon(Icons.Filled.CalendarMonth, contentDescription = "Open Media Hub", tint = TelemetryCyan, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Media Hub", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = TelemetryCyan)
+                    }
+                }
+            }
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf(
                     "Stewards (${league.pendingIncidentCount})",
                     "Scrutineering",
-                    "Calendar",
                     "Rules",
                 ).forEachIndexed { idx, label ->
                     val selected = selectedTab == idx
                     Surface(
                         modifier = Modifier
+                            .weight(1f)
                             .height(48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { selectedTab = idx }
@@ -122,14 +149,12 @@ fun CommissionerOfficeScreen(
                         border = BorderStroke(1.dp, if (selected) ApexRed else Slate800),
                         shape = RoundedCornerShape(10.dp),
                     ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = if (selected) ApexRed else Slate400,
+                                maxLines = 1,
                             )
                         }
                     }
@@ -275,14 +300,6 @@ fun CommissionerOfficeScreen(
                 onIssueCostCapSanction = onIssueCostCapSanction,
                 onProposeRegulation = onProposeRegulation,
                 onResolveRegulation = onResolveRegulation,
-            )
-
-            2 -> CalendarTabContent(
-                league = league,
-                driverMap = driverMap,
-                onMoveTrack = onMoveTrack,
-                onToggleTrackCancelled = onToggleTrackCancelled,
-                onSignTrackContract = onSignTrackContract,
             )
 
             else -> RulesTabContent(

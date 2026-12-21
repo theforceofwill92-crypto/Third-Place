@@ -1,0 +1,140 @@
+package com.example.ui.navigation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.example.ui.components.SectionHeader
+import com.example.ui.screens.CalendarMediaHubScreen
+import com.example.ui.screens.CommissionerOfficeScreen
+import com.example.ui.screens.FeederAcademyHub
+import com.example.ui.screens.GridDirectoryScreen
+import com.example.ui.screens.PitwallHomeScreen
+import com.example.ui.screens.RaceWeekendScreen
+import com.example.ui.screens.SaveArchiveScreen
+import com.example.ui.theme.Slate950
+import com.example.viewmodel.LeagueUiState
+import com.example.viewmodel.LeagueViewModel
+import com.example.viewmodel.PitwallTab
+
+@Composable
+fun ScreenRouter(
+    tab: PitwallTab,
+    uiState: LeagueUiState,
+    viewModel: LeagueViewModel,
+) {
+    when (tab) {
+        PitwallTab.HOME -> PitwallHomeScreen(
+            league = uiState.league,
+            onGoToRace = { viewModel.selectTab(PitwallTab.RACE) },
+            onQuickSimulateRace = {
+                viewModel.selectTab(PitwallTab.RACE)
+                viewModel.startLiveRace(instantFinish = true)
+            },
+            onGoToGrid = { viewModel.selectTab(PitwallTab.GRID) },
+            onGoToOffice = { viewModel.selectTab(PitwallTab.OFFICE) },
+            onResolveCrisis = viewModel::resolveCrisis,
+            onOpenRichCrisis = viewModel::openActiveRichCrisis,
+            onAdvanceNextSeason = viewModel::advanceToNextSeason,
+        )
+
+        PitwallTab.RACE -> RaceWeekendScreen(
+            league = uiState.league,
+            livePhase = uiState.liveRacePhase,
+            onRunQualifying = viewModel::runQualifying,
+            onStartLiveRace = viewModel::startLiveRace,
+            onTogglePause = viewModel::togglePauseLiveRace,
+            onSetSpeed = viewModel::setLiveRaceSpeed,
+            onSkipToFlag = viewModel::skipToChequeredFlag,
+            onDeployFlag = viewModel::deployLiveFlag,
+            onAcknowledgeFinished = viewModel::acknowledgeFinishedRace,
+            onGoToStewards = { viewModel.selectTab(PitwallTab.OFFICE) },
+            onResolveLiveIncident = viewModel::resolveLiveIncident,
+            onAdvanceNextSeason = viewModel::advanceToNextSeason,
+        )
+
+        PitwallTab.GRID -> GridDirectoryScreen(
+            league = uiState.league,
+            onUpdateTeamSpecs = viewModel::updateTeamSpecs,
+            onAssignDriver = viewModel::assignDriver,
+        )
+
+        PitwallTab.ACADEMY -> Column(
+            modifier = Modifier.fillMaxSize().background(Slate950),
+        ) {
+            SectionHeader(
+                eyebrow = "Talent Pipeline",
+                title = "Feeder Series & Academy",
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
+            )
+            FeederAcademyHub(
+                league = uiState.league,
+                onUpdateSlThreshold = viewModel::updateSlThreshold,
+                onToggleMandatoryFp1 = viewModel::toggleMandatoryFp1,
+                onUpdateScholarshipAmount = viewModel::updateScholarshipAmount,
+                onAwardScholarship = viewModel::awardScholarship,
+                onPromoteProspect = viewModel::promoteProspect,
+            )
+        }
+
+        PitwallTab.MEDIA -> {
+            val driverMap = remember(uiState.league.drivers) { uiState.league.drivers.associateBy { it.id } }
+            Column(
+                modifier = Modifier.fillMaxSize().background(Slate950),
+            ) {
+                SectionHeader(
+                    eyebrow = "Commercial & Venues",
+                    title = "Calendar & Media Hub",
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp),
+                )
+                CalendarMediaHubScreen(
+                    league = uiState.league,
+                    driverMap = driverMap,
+                    onMoveTrack = viewModel::moveTrack,
+                    onToggleTrackCancelled = viewModel::toggleTrackCancelled,
+                    onSignTrackContract = viewModel::signTrackContract,
+                    onReplaceTrackVenue = viewModel::replaceTrackVenue,
+                    onSignBroadcastDeal = viewModel::signBroadcastDeal,
+                    onSignTitleSponsor = viewModel::signTitleSponsor,
+                    onPromoteRookie = viewModel::promoteRookie,
+                )
+            }
+        }
+
+        PitwallTab.OFFICE -> CommissionerOfficeScreen(
+            league = uiState.league,
+            onRuleIncident = viewModel::ruleOnIncident,
+            onResolveRegulation = viewModel::resolveRegulation,
+            onProposeRegulation = viewModel::proposeRegulation,
+            onApplyTeamBop = viewModel::applyTeamBop,
+            onAutoBalanceBop = viewModel::autoBalanceBop,
+            onResetAllBop = viewModel::resetAllBop,
+            onIssueCostCapSanction = viewModel::issueCostCapSanction,
+            onOpenAcademy = { viewModel.selectTab(PitwallTab.ACADEMY) },
+            onOpenMediaHub = { viewModel.selectTab(PitwallTab.MEDIA) },
+            onUpdateSettings = viewModel::updateLeagueSettings,
+            onApplyRuleTemplate = viewModel::applyRuleTemplate,
+            onUpdateArchetype = viewModel::updateArchetype,
+        )
+
+        PitwallTab.SAVE -> SaveArchiveScreen(
+            league = uiState.league,
+            saveSizeBytes = uiState.saveSizeBytes,
+            saveSlots = uiState.saveSlots,
+            onSwitchSlot = viewModel::switchSaveSlot,
+            onSaveCurrentToSlot = viewModel::saveCurrentToSlot,
+            onStartNewInSlot = viewModel::startNewSeriesInSlot,
+            onDeleteSlot = viewModel::deleteSaveSlot,
+            onExportJson = viewModel::exportSaveJson,
+            onImportJson = viewModel::importSaveJson,
+            onResetChampionship = viewModel::resetChampionship,
+            onStartSeriesPreset = { preset -> viewModel.startSeriesPreset(preset) },
+            onOpenSetupWizard = viewModel::openSetupModal,
+            onShowMessage = viewModel::showBanner,
+        )
+    }
+}

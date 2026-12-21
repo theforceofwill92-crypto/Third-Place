@@ -44,11 +44,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.engine.ChampionshipChartEngine
 import com.example.engine.LeagueEngine
 import com.example.engine.TelemetryFormat
 import com.example.model.Driver
 import com.example.model.LeagueState
 import com.example.model.Team
+import com.example.ui.components.ChampionshipTrendChart
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.TelemetryCard
@@ -174,6 +176,22 @@ fun GridDirectoryScreen(
                                 modifier = Modifier.testTag("wcc_toggle"),
                             )
                         }
+                    }
+
+                    item {
+                        val trendSeries = remember(league.completedRaces, league.drivers, league.teams, standingsMode) {
+                            if (standingsMode == 0) {
+                                ChampionshipChartEngine.computeDriverTrendlines(league, topN = 5)
+                            } else {
+                                ChampionshipChartEngine.computeConstructorTrendlines(league, topN = 5)
+                            }
+                        }
+                        ChampionshipTrendChart(
+                            eyebrow = "Season Telemetry",
+                            title = if (standingsMode == 0) "Driver Points Progression (Top 5)" else "Constructor Trendlines (Top 5)",
+                            seriesList = trendSeries,
+                            roundCount = league.completedRaces.size,
+                        )
                     }
 
                     item {

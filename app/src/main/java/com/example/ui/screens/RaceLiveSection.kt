@@ -41,6 +41,7 @@ import com.example.model.LiveCarTelemetry
 import com.example.model.RaceLogEntry
 import com.example.model.TrackFlag
 import com.example.ui.components.CircuitMapCanvas
+import com.example.ui.components.RaceDirectorBar
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.TelemetryCard
 import com.example.ui.components.TireCompoundPill
@@ -67,6 +68,7 @@ internal fun LazyListScope.liveRaceRunningSection(
     onTogglePause: () -> Unit,
     onSetSpeed: (Int) -> Unit,
     onSkipToFlag: () -> Unit,
+    onDeployFlag: (TrackFlag) -> Unit,
 ) {
     val snap = livePhase.currentSnapshot
     val progress = (snap.lap.toFloat() / snap.totalLaps.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
@@ -179,6 +181,8 @@ internal fun LazyListScope.liveRaceRunningSection(
                         strokeWidthDp = 9f,
                     )
                 }
+                Spacer(modifier = Modifier.height(10.dp))
+                RaceDirectorBar(currentFlag = snap.trackFlag, onDeployFlag = onDeployFlag)
             }
         }
     }

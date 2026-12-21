@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.model.LeagueState
+import com.example.repository.SaveSlotMeta
 import com.example.ui.components.MetricTile
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusBadge
@@ -74,6 +75,11 @@ import java.util.Locale
 fun SaveArchiveScreen(
     league: LeagueState,
     saveSizeBytes: Long,
+    saveSlots: List<SaveSlotMeta>,
+    onSwitchSlot: (String) -> Unit,
+    onSaveCurrentToSlot: (String) -> Unit,
+    onStartNewInSlot: (String) -> Unit,
+    onDeleteSlot: (String) -> Unit,
     onExportJson: () -> String,
     onImportJson: (String) -> Boolean,
     onResetChampionship: () -> Unit,
@@ -135,6 +141,16 @@ fun SaveArchiveScreen(
             SectionHeader(
                 eyebrow = "Persistence & Archives",
                 title = "Save Manager",
+            )
+        }
+
+        item {
+            SaveSlotsSection(
+                saveSlots = saveSlots,
+                onSwitchSlot = onSwitchSlot,
+                onSaveCurrentToSlot = onSaveCurrentToSlot,
+                onStartNewInSlot = onStartNewInSlot,
+                onDeleteSlot = onDeleteSlot,
             )
         }
 
@@ -276,9 +292,9 @@ fun SaveArchiveScreen(
             }
         }
 
-        // Season Archive
+        // Legacy Archive
         item {
-            SectionHeader(eyebrow = "Hall of Champions", title = "Season Archive")
+            SectionHeader(eyebrow = "Hall of Champions", title = "Legacy Archive")
         }
 
         if (league.seasonHistory.isEmpty()) {
@@ -326,6 +342,15 @@ fun SaveArchiveScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = TelemetryCyan,
                     )
+                }
+            }
+        }
+
+        if (league.commercial.historicMilestones.isNotEmpty()) {
+            item { SectionHeader(eyebrow = "Commissioner History", title = "Historic Milestones") }
+            items(league.commercial.historicMilestones.take(12)) { milestone ->
+                TelemetryCard {
+                    Text(milestone, style = MaterialTheme.typography.bodySmall, color = Slate300)
                 }
             }
         }

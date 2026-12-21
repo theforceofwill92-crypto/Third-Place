@@ -15,14 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -31,10 +26,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,16 +34,12 @@ import androidx.compose.ui.unit.dp
 import com.example.engine.TelemetryFormat
 import com.example.model.CommissionerArchetype
 import com.example.model.Discipline
-import com.example.model.Driver
 import com.example.model.LeagueSettings
 import com.example.model.LeagueState
 import com.example.model.PointsPreset
-import com.example.model.Track
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.TelemetryCard
-import com.example.ui.components.WeatherChip
-import com.example.ui.theme.ApexRed
 import com.example.ui.theme.CautionAmber
 import com.example.ui.theme.FastestPurple
 import com.example.ui.theme.PureWhite
@@ -60,148 +47,8 @@ import com.example.ui.theme.SectorGreen
 import com.example.ui.theme.Slate300
 import com.example.ui.theme.Slate400
 import com.example.ui.theme.Slate800
-import com.example.ui.theme.Slate850
 import com.example.ui.theme.Slate950
 import com.example.ui.theme.TelemetryCyan
-
-@Composable
-internal fun CalendarTabContent(
-    league: LeagueState,
-    driverMap: Map<String, Driver>,
-    onMoveTrack: (String, Boolean) -> Unit,
-    onToggleTrackCancelled: (String) -> Unit,
-    onSignTrackContract: (String, Int, Double) -> Unit,
-) {
-    var negotiatingTrack by remember { mutableStateOf<Track?>(null) }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(league.calendar.size, key = { league.calendar[it].id }) { idx ->
-            val track = league.calendar[idx]
-            val completed = league.completedRaces.find { it.trackId == track.id }
-            val isPast = idx < league.currentRoundIndex
-            val isCurrent = idx == league.currentRoundIndex && !league.seasonComplete
-            TelemetryCard(
-                borderColor = when {
-                    isCurrent -> ApexRed
-                    track.isCancelled -> Slate800.copy(alpha = 0.4f)
-                    completed != null -> SectorGreen.copy(alpha = 0.45f)
-                    else -> Slate800
-                },
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text("RD ${idx + 1}", style = MaterialTheme.typography.labelSmall, color = if (isCurrent) ApexRed else TelemetryCyan)
-                            when {
-                                track.isCancelled -> StatusBadge(label = "CANCELLED", accentColor = Slate400)
-                                completed != null -> StatusBadge(label = "DONE", accentColor = SectorGreen)
-                                isCurrent -> StatusBadge(label = "NEXT GP", accentColor = ApexRed, showDot = true)
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(track.name, style = MaterialTheme.typography.titleSmall, color = if (track.isCancelled) Slate400 else PureWhite)
-                        Text(
-                            "${track.city} • ${track.laps} laps • ${TelemetryFormat.moneyM(track.hostingFeeM)} (${track.contractYears}yr)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Slate400,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            StatusBadge(label = track.layoutType.label, accentColor = TelemetryCyan)
-                            WeatherChip(weather = completed?.weather ?: track.primaryWeather)
-                            if (completed != null) {
-                                val w = driverMap[completed.results.firstOrNull()?.driverId]
-                                Text("W: ${w?.code ?: "—"}", style = MaterialTheme.typography.labelSmall, color = SectorGreen)
-                            }
-                        }
-                    }
-                    if (!isPast) {
-                        Column(horizontalAlignment = Alignment.End) {
-                            Row {
-                                IconButton(
-                                    onClick = { onMoveTrack(track.id, true) },
-                                    enabled = idx > league.currentRoundIndex,
-                                ) {
-                                    Icon(
-                                        Icons.Filled.ArrowUpward,
-                                        contentDescription = "Move race earlier",
-                                        tint = if (idx > league.currentRoundIndex) Slate300 else Slate800,
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { onMoveTrack(track.id, false) },
-                                    enabled = idx < league.calendar.lastIndex,
-                                ) {
-                                    Icon(
-                                        Icons.Filled.ArrowDownward,
-                                        contentDescription = "Move race later",
-                                        tint = if (idx < league.calendar.lastIndex) Slate300 else Slate800,
-                                    )
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .clickable { negotiatingTrack = track }
-                                        .testTag("contract_${track.id}"),
-                                    color = TelemetryCyan.copy(alpha = 0.14f),
-                                    border = BorderStroke(1.dp, TelemetryCyan.copy(alpha = 0.45f)),
-                                    shape = RoundedCornerShape(6.dp),
-                                ) {
-                                    Text(
-                                        text = "Deal",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TelemetryCyan,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                    )
-                                }
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .clickable { onToggleTrackCancelled(track.id) },
-                                    color = Slate850,
-                                    border = BorderStroke(1.dp, Slate800),
-                                    shape = RoundedCornerShape(6.dp),
-                                ) {
-                                    Text(
-                                        text = if (track.isCancelled) "Reinstate" else "Cancel",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (track.isCancelled) SectorGreen else ApexRed,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        item { Spacer(modifier = Modifier.height(16.dp)) }
-    }
-
-    negotiatingTrack?.let { track ->
-        TrackContractDialog(
-            track = track,
-            onDismiss = { negotiatingTrack = null },
-            onSign = { years, fee ->
-                onSignTrackContract(track.id, years, fee)
-                negotiatingTrack = null
-            },
-        )
-    }
-}
 
 @Composable
 internal fun RulesTabContent(

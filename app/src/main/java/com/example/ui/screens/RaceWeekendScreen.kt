@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,9 +53,11 @@ import com.example.R
 import com.example.engine.TelemetryFormat
 import com.example.model.LeagueState
 import com.example.model.StewardRulingType
+import com.example.model.TrackFlag
 import com.example.ui.components.CircuitMapCanvas
 import com.example.ui.components.FlagBannerChip
 import com.example.ui.components.MetricTile
+import com.example.ui.components.RaceHaptics
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.TelemetryCard
@@ -81,16 +85,27 @@ fun RaceWeekendScreen(
     onTogglePause: () -> Unit,
     onSetSpeed: (Int) -> Unit,
     onSkipToFlag: () -> Unit,
+    onDeployFlag: (TrackFlag) -> Unit,
     onAcknowledgeFinished: () -> Unit,
     onGoToStewards: () -> Unit,
     onResolveLiveIncident: (String, StewardRulingType) -> Unit,
     onAdvanceNextSeason: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val view = LocalView.current
     val driverMap = remember(league.drivers) { league.drivers.associateBy { it.id } }
     val teamMap = remember(league.teams) { league.teams.associateBy { it.id } }
     val nextTrack = league.nextTrack
     var showIntervalPrimary by remember { mutableStateOf(false) }
+
+    val activeFlag = (livePhase as? LiveRacePhase.Running)?.currentSnapshot?.trackFlag
+    val activeIncidentId = (livePhase as? LiveRacePhase.Running)?.activeLiveIncident?.id
+    LaunchedEffect(activeFlag) {
+        if (activeFlag != null) RaceHaptics.flagChanged(view, activeFlag)
+    }
+    LaunchedEffect(activeIncidentId) {
+        if (activeIncidentId != null) RaceHaptics.incidentAlert(view)
+    }
 
     if (livePhase is LiveRacePhase.Running && livePhase.activeLiveIncident != null) {
         val inc = livePhase.activeLiveIncident
@@ -98,7 +113,10 @@ fun RaceWeekendScreen(
             incident = inc,
             driver = driverMap[inc.driverId],
             team = teamMap[inc.teamId],
-            onSelectRuling = { ruling -> onResolveLiveIncident(inc.id, ruling) },
+            onSelectRuling = { ruling ->
+                RaceHaptics.verdictIssued(view)
+                onResolveLiveIncident(inc.id, ruling)
+            },
         )
     }
 
@@ -179,6 +197,7 @@ fun RaceWeekendScreen(
                 onTogglePause = onTogglePause,
                 onSetSpeed = onSetSpeed,
                 onSkipToFlag = onSkipToFlag,
+                onDeployFlag = onDeployFlag,
             )
 
             is LiveRacePhase.Finished -> finishedRaceSection(
