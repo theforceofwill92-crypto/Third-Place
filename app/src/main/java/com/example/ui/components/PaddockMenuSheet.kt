@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AddBusiness
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Gavel
@@ -95,6 +96,16 @@ fun PaddockMenuSheet(
                 badge = if (league.commercial.activeRichCrisisId != null) "CRISIS" else null,
                 selected = activeTab == PitwallTab.MEDIA,
                 onClick = { onSelectTab(PitwallTab.MEDIA); onDismiss() },
+            )
+            MenuRow(
+                tab = PitwallTab.EXPANSION,
+                title = "Expansion & Venues",
+                subtitle = "Open new grid slots, draft drivers & build custom circuits",
+                icon = Icons.Filled.AddBusiness,
+                accent = CautionAmber,
+                badge = if (league.commercial.expansionSlotsOpen > 0) "${league.commercial.expansionSlotsOpen} OPEN" else null,
+                selected = activeTab == PitwallTab.EXPANSION,
+                onClick = { onSelectTab(PitwallTab.EXPANSION); onDismiss() },
             )
             MenuRow(
                 tab = PitwallTab.OFFICE,

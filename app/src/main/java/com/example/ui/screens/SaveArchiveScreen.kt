@@ -84,6 +84,7 @@ fun SaveArchiveScreen(
     onImportJson: (String) -> Boolean,
     onResetChampionship: () -> Unit,
     onStartSeriesPreset: (com.example.model.SeriesPreset) -> Unit,
+    onLoadCustomPreset: (com.example.model.Discipline) -> Unit,
     onOpenSetupWizard: () -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -151,6 +152,7 @@ fun SaveArchiveScreen(
                 onSaveCurrentToSlot = onSaveCurrentToSlot,
                 onStartNewInSlot = onStartNewInSlot,
                 onDeleteSlot = onDeleteSlot,
+                onLoadCustomPreset = onLoadCustomPreset,
             )
         }
 

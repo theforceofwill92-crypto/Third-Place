@@ -112,4 +112,10 @@ data class CommercialState(
     val mandatoryRookieFp1: Boolean = false,
     val scholarshipGrantM: Double = 3.5,
     val graduationHighlights: List<String> = emptyList(),
+    val expansionSlotsOpen: Int = 0,
+    val expansionApplicants: List<ExpansionApplicant> = emptyList(),
+    val customTracks: List<Track> = emptyList(),
+    val sprintConfig: SprintConfig = SprintConfig(),
+    val lastSprintResult: SprintRaceResult? = null,
+    val pendingDraftTeamId: String? = null,
 )

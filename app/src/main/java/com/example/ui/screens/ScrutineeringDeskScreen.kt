@@ -54,6 +54,8 @@ import com.example.engine.LeagueEngine
 import com.example.engine.NextSeasonRuleTemplate
 import com.example.engine.RegulationEngine
 import com.example.engine.TelemetryFormat
+import com.example.model.ConcessionTier
+import com.example.model.Discipline
 import com.example.model.LeagueState
 import com.example.model.RegulationStatus
 import com.example.model.Team
@@ -85,6 +87,8 @@ fun ScrutineeringDeskScreen(
     onIssueCostCapSanction: (String, CostCapSanction) -> Unit,
     onProposeRegulation: (NextSeasonRuleTemplate) -> Unit,
     onResolveRegulation: (String, Boolean) -> Unit,
+    onRatifySprintConfig: (com.example.model.SprintConfig) -> Unit,
+    onSetConcession: (String, ConcessionTier) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     var sectionIndex by remember { mutableIntStateOf(0) } // 0=BoP, 1=Cost Cap, 2=Rulebook
@@ -152,6 +156,15 @@ fun ScrutineeringDeskScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (league.discipline == Discipline.MOTO_GP) {
+                    item {
+                        MotoGpConcessionsPanel(
+                            league = league,
+                            onSetConcession = onSetConcession,
+                            onProposeWingletBan = { onProposeRegulation(NextSeasonRuleTemplate.RIDE_HEIGHT_WINGLET_BAN) },
+                        )
+                    }
+                }
                 item {
                     TelemetryCard {
                         Row(
@@ -228,6 +241,7 @@ fun ScrutineeringDeskScreen(
                 league = league,
                 onProposeRegulation = onProposeRegulation,
                 onResolveRegulation = onResolveRegulation,
+                onRatifySprintConfig = onRatifySprintConfig,
             )
         }
     }

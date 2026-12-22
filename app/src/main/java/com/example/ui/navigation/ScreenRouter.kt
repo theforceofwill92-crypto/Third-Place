@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.components.SectionHeader
 import com.example.ui.screens.CalendarMediaHubScreen
 import com.example.ui.screens.CommissionerOfficeScreen
+import com.example.ui.screens.ExpansionHub
 import com.example.ui.screens.FeederAcademyHub
 import com.example.ui.screens.GridDirectoryScreen
 import com.example.ui.screens.PitwallHomeScreen
@@ -105,6 +106,15 @@ fun ScreenRouter(
             }
         }
 
+        PitwallTab.EXPANSION -> ExpansionHub(
+            league = uiState.league,
+            onSetExpansionSlots = viewModel::setExpansionSlots,
+            onAcceptApplicant = viewModel::acceptExpansionApplicant,
+            onDraftDriver = viewModel::draftExpansionDriver,
+            onDismissDraft = viewModel::dismissExpansionDraft,
+            onCreateCustomTrack = viewModel::createCustomTrack,
+        )
+
         PitwallTab.OFFICE -> CommissionerOfficeScreen(
             league = uiState.league,
             onRuleIncident = viewModel::ruleOnIncident,
@@ -114,8 +124,11 @@ fun ScreenRouter(
             onAutoBalanceBop = viewModel::autoBalanceBop,
             onResetAllBop = viewModel::resetAllBop,
             onIssueCostCapSanction = viewModel::issueCostCapSanction,
+            onRatifySprintConfig = viewModel::ratifySprintConfig,
+            onSetConcession = viewModel::setTeamConcessionTier,
             onOpenAcademy = { viewModel.selectTab(PitwallTab.ACADEMY) },
             onOpenMediaHub = { viewModel.selectTab(PitwallTab.MEDIA) },
+            onOpenExpansion = { viewModel.selectTab(PitwallTab.EXPANSION) },
             onUpdateSettings = viewModel::updateLeagueSettings,
             onApplyRuleTemplate = viewModel::applyRuleTemplate,
             onUpdateArchetype = viewModel::updateArchetype,
@@ -133,6 +146,7 @@ fun ScreenRouter(
             onImportJson = viewModel::importSaveJson,
             onResetChampionship = viewModel::resetChampionship,
             onStartSeriesPreset = { preset -> viewModel.startSeriesPreset(preset) },
+            onLoadCustomPreset = viewModel::loadCustomStarterSeries,
             onOpenSetupWizard = viewModel::openSetupModal,
             onShowMessage = viewModel::showBanner,
         )

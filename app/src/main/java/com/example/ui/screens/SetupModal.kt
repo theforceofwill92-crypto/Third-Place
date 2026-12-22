@@ -163,34 +163,22 @@ fun SetupModal(
                 SectionHeader(eyebrow = "Format", title = "Racing Discipline")
                 Spacer(modifier = Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Discipline.entries.take(2).forEach { disc ->
-                            DisciplineChipTile(
-                                discipline = disc,
-                                selected = selectedDiscipline == disc,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    selectedDiscipline = disc
-                                    if (!nameCustomized) {
-                                        seriesName = StarterDatabase.getRuleTemplate(disc).leagueName
-                                    }
-                                },
-                            )
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Discipline.entries.drop(2).forEach { disc ->
-                            DisciplineChipTile(
-                                discipline = disc,
-                                selected = selectedDiscipline == disc,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    selectedDiscipline = disc
-                                    if (!nameCustomized) {
-                                        seriesName = StarterDatabase.getRuleTemplate(disc).leagueName
-                                    }
-                                },
-                            )
+                    Discipline.entries.chunked(2).forEach { rowDiscs ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowDiscs.forEach { disc ->
+                                DisciplineChipTile(
+                                    discipline = disc,
+                                    selected = selectedDiscipline == disc,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        selectedDiscipline = disc
+                                        if (!nameCustomized) {
+                                            seriesName = StarterDatabase.getRuleTemplate(disc).leagueName
+                                        }
+                                    },
+                                )
+                            }
+                            if (rowDiscs.size == 1) Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }

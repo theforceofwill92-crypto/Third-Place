@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddBusiness
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.School
@@ -76,8 +77,11 @@ fun CommissionerOfficeScreen(
     onAutoBalanceBop: () -> Unit,
     onResetAllBop: () -> Unit,
     onIssueCostCapSanction: (String, CostCapSanction) -> Unit,
+    onRatifySprintConfig: (com.example.model.SprintConfig) -> Unit,
+    onSetConcession: (String, com.example.model.ConcessionTier) -> Unit = { _, _ -> },
     onOpenAcademy: () -> Unit,
     onOpenMediaHub: () -> Unit,
+    onOpenExpansion: () -> Unit,
     onUpdateSettings: (LeagueSettings) -> Unit,
     onApplyRuleTemplate: (Discipline) -> Unit,
     onUpdateArchetype: (CommissionerArchetype) -> Unit,
@@ -124,7 +128,19 @@ fun CommissionerOfficeScreen(
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Filled.CalendarMonth, contentDescription = "Open Media Hub", tint = TelemetryCyan, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Media Hub", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = TelemetryCyan)
+                        Text("Media", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = TelemetryCyan)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpenExpansion).testTag("office_open_expansion"),
+                    color = CautionAmber.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, CautionAmber.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Icon(Icons.Filled.AddBusiness, contentDescription = "Open Expansion & Venues", tint = CautionAmber, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Expansion", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = CautionAmber)
                     }
                 }
             }
@@ -300,6 +316,8 @@ fun CommissionerOfficeScreen(
                 onIssueCostCapSanction = onIssueCostCapSanction,
                 onProposeRegulation = onProposeRegulation,
                 onResolveRegulation = onResolveRegulation,
+                onRatifySprintConfig = onRatifySprintConfig,
+                onSetConcession = onSetConcession,
             )
 
             else -> RulesTabContent(

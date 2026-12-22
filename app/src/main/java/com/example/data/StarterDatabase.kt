@@ -78,6 +78,7 @@ object StarterDatabase {
             tireWearMultiplier = 0.90,
             strictPenalties = true,
         ),
+        Discipline.MOTO_GP to MotoGpStarterData.ruleTemplate,
     )
 
     fun getRuleTemplate(discipline: Discipline): LeagueSettings =
@@ -89,6 +90,7 @@ object StarterDatabase {
     ): LeagueState = when (preset) {
         SeriesPreset.GLOBAL_FORMULA -> createGlobalFormulaLeague(archetype)
         SeriesPreset.AMERICAN_STOCK_CAR -> createAmericanStockCarLeague(archetype)
+        SeriesPreset.MOTO_GP -> MotoGpStarterData.createMotoGpLeague(archetype)
     }
 
     fun createGlobalFormulaLeague(

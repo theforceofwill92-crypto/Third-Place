@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.model.Discipline
 import com.example.repository.SaveSlotMeta
 import com.example.ui.components.RaceHaptics
 import com.example.ui.components.SectionHeader
@@ -64,6 +65,7 @@ fun SaveSlotsSection(
     onSaveCurrentToSlot: (String) -> Unit,
     onStartNewInSlot: (String) -> Unit,
     onDeleteSlot: (String) -> Unit,
+    onLoadCustomPreset: (Discipline) -> Unit,
 ) {
     val view = LocalView.current
     var pendingDelete by remember { mutableStateOf<SaveSlotMeta?>(null) }
@@ -97,6 +99,7 @@ fun SaveSlotsSection(
         )
     }
 
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     TelemetryCard(borderColor = TelemetryCyan.copy(alpha = 0.45f)) {
         SectionHeader(eyebrow = "Quick Switcher", title = "Local Save Slots (${saveSlots.count { it.isOccupied }}/${saveSlots.size})")
         Spacer(modifier = Modifier.height(10.dp))
@@ -212,5 +215,42 @@ fun SaveSlotsSection(
                 }
             }
         }
+    }
+    TelemetryCard(borderColor = CautionAmber.copy(alpha = 0.45f)) {
+        SectionHeader(eyebrow = "Ported Preset Data", title = "Custom Starter Series")
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Formula (8 teams), Stock Car Cup ($45M BoP), and Premier MotoGP (6 teams, 12 riders, 8 bike circuits).",
+            style = MaterialTheme.typography.labelSmall,
+            color = Slate400,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(
+                onClick = { RaceHaptics.lightTick(view); onLoadCustomPreset(Discipline.FORMULA) },
+                modifier = Modifier.weight(1f).height(48.dp).testTag("load_custom_formula"),
+                border = BorderStroke(1.dp, TelemetryCyan),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = TelemetryCyan),
+            ) { Text("Formula", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)) }
+            OutlinedButton(
+                onClick = { RaceHaptics.lightTick(view); onLoadCustomPreset(Discipline.STOCK_CAR) },
+                modifier = Modifier.weight(1f).height(48.dp).testTag("load_custom_stock"),
+                border = BorderStroke(1.dp, CautionAmber),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = CautionAmber),
+            ) { Text("Stock Cup", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)) }
+            OutlinedButton(
+                onClick = { RaceHaptics.lightTick(view); onLoadCustomPreset(Discipline.MOTO_GP) },
+                modifier = Modifier.weight(1f).height(48.dp).testTag("load_custom_motogp"),
+                border = BorderStroke(1.dp, ApexRed),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ApexRed),
+            ) { Text("MotoGP", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)) }
+        }
+    }
     }
 }

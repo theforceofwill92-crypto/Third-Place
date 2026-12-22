@@ -4,6 +4,7 @@ import com.example.model.Driver
 import com.example.model.DriverRaceResult
 import com.example.model.IncidentSeverity
 import com.example.model.IncidentTicket
+import com.example.model.LapTelemetryPoint
 import com.example.model.LeagueSettings
 import com.example.model.LiveCarTelemetry
 import com.example.model.RaceLogEntry
@@ -20,6 +21,7 @@ data class FullRaceSimulationOutput(
     val snapshots: List<RaceSnapshot>,
     val result: com.example.model.RaceResult,
     val generatedIncidents: List<IncidentTicket>,
+    val injuredRiderRounds: Map<String, Int> = emptyMap(),
 )
 
 internal data class SimCar(
@@ -40,6 +42,7 @@ internal data class SimCar(
     var wasInPitThisLap: Boolean = false,
     var pitTargetStops: Int,
     var freshTireLapsLeft: Int = 0,
+    val recentLaps: MutableList<LapTelemetryPoint> = mutableListOf(),
 )
 
 internal object RaceSimulationHelpers {
@@ -52,6 +55,15 @@ internal object RaceSimulationHelpers {
         "ERS Overheating",
         "Suspension Damage",
         "Brake-by-Wire Loss",
+    )
+
+    val motoGpCrashReasons = listOf(
+        "High-Side Crash",
+        "Low-Side Tuck",
+        "Front-End Washout",
+        "Corner-Entry Crash",
+        "Engine Blow-Up",
+        "Wet Kerb High-Side",
     )
 
     val incidentTemplates = listOf(
@@ -123,6 +135,7 @@ internal object RaceSimulationHelpers {
                 penaltySeconds = car.penaltySeconds,
                 fastestLap = bestLapOverall?.driver?.id == car.driver.id,
                 positionsGained = car.startPos - (idx + 1),
+                recentLaps = car.recentLaps.toList(),
             )
         }
         return RaceSnapshot(
@@ -141,6 +154,7 @@ internal object RaceSimulationHelpers {
         fastestCar: SimCar?,
         settings: LeagueSettings,
         isDoublePoints: Boolean,
+        featurePointsOverride: List<Int>? = null,
     ): List<DriverRaceResult> {
         val finishSorted = cars.sortedWith(
             compareByDescending<SimCar> { it.status == "RUN" }
@@ -148,10 +162,11 @@ internal object RaceSimulationHelpers {
                 .thenBy { it.totalSeconds + it.penaltySeconds },
         )
         val multiplier = if (isDoublePoints) 2 else 1
+        val pointsTable = featurePointsOverride ?: settings.pointsPreset.distribution
         return finishSorted.mapIndexed { idx, car ->
             val finalPos = idx + 1
             val isFastest = fastestCar?.driver?.id == car.driver.id
-            val basePts = if (car.status == "RUN") settings.pointsPreset.distribution.getOrElse(idx) { 0 } else 0
+            val basePts = if (car.status == "RUN") pointsTable.getOrElse(idx) { 0 } else 0
             val flBonus = if (settings.fastestLapBonus && isFastest && finalPos <= 10 && car.status == "RUN") 1 else 0
             val sprintBonus = if (settings.sprintWeekends && car.startPos <= 3) (4 - car.startPos) else 0
             val awarded = (basePts + flBonus) * multiplier + sprintBonus

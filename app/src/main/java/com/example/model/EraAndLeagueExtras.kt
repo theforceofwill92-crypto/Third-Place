@@ -1,5 +1,27 @@
 package com.example.model
 
+enum class TrackLayoutType(val label: String) {
+    STREET("Street"),
+    PERMANENT_ROAD("Road Course"),
+    OVAL("Superspeedway"),
+    GRAVEL_STAGE("Gravel Stage"),
+}
+
+enum class ConcessionTier(val label: String, val badge: String, val powerBonus: Int, val testBonus: String) {
+    NONE("No Concessions", "RANK A/B", 0, "Standard testing"),
+    RANK_C("Rank C Concessions", "RANK C", 2, "Extra test days + aero update"),
+    RANK_D("Rank D Concessions", "RANK D", 4, "Open engine dev + extra tires"),
+}
+
+enum class PointsPreset(val label: String, val distribution: List<Int>) {
+    MODERN_25("Modern 25-18", listOf(25, 18, 15, 12, 10, 8, 6, 4, 2, 1)),
+    STOCK_40("Stock Car 40-1", listOf(40, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17)),
+    CLASSIC_10("Classic 10-6", listOf(10, 6, 4, 3, 2, 1)),
+    ENDURANCE_30("Endurance Top 12", listOf(30, 24, 20, 16, 13, 10, 8, 6, 4, 3, 2, 1)),
+    FLAT_CHAOS("Parity Chaos", listOf(16, 14, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)),
+    MOTOGP_25("MotoGP Top 15", listOf(25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)),
+}
+
 enum class StartingEra(
     val label: String,
     val shortLabel: String,

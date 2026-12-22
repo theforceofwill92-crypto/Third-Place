@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import com.example.model.LiveCarTelemetry
 import com.example.model.RaceLogEntry
 import com.example.model.TrackFlag
 import com.example.ui.components.CircuitMapCanvas
+import com.example.ui.components.InlineTireSparkline
 import com.example.ui.components.RaceDirectorBar
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.TelemetryCard
@@ -69,6 +71,9 @@ internal fun LazyListScope.liveRaceRunningSection(
     onSetSpeed: (Int) -> Unit,
     onSkipToFlag: () -> Unit,
     onDeployFlag: (TrackFlag) -> Unit,
+    hapticsEnabled: Boolean,
+    onToggleHaptics: () -> Unit,
+    onSelectCar: (LiveCarTelemetry) -> Unit,
 ) {
     val snap = livePhase.currentSnapshot
     val progress = (snap.lap.toFloat() / snap.totalLaps.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
@@ -182,7 +187,12 @@ internal fun LazyListScope.liveRaceRunningSection(
                     )
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-                RaceDirectorBar(currentFlag = snap.trackFlag, onDeployFlag = onDeployFlag)
+                RaceDirectorBar(
+                    currentFlag = snap.trackFlag,
+                    onDeployFlag = onDeployFlag,
+                    hapticsEnabled = hapticsEnabled,
+                    onToggleHaptics = onToggleHaptics,
+                )
             }
         }
     }
@@ -234,7 +244,7 @@ internal fun LazyListScope.liveRaceRunningSection(
             }
             HorizontalDivider(color = Slate800)
             snap.standings.forEachIndexed { idx, car ->
-                LiveTimingRow(car = car, showIntervalPrimary = showInterval)
+                LiveTimingRow(car = car, showIntervalPrimary = showInterval, onClick = { onSelectCar(car) })
                 if (idx < snap.standings.lastIndex) {
                     HorizontalDivider(color = Slate800.copy(alpha = 0.7f))
                 }
@@ -256,13 +266,16 @@ internal fun LazyListScope.liveRaceRunningSection(
 private fun LiveTimingRow(
     car: LiveCarTelemetry,
     showIntervalPrimary: Boolean,
+    onClick: () -> Unit,
 ) {
     val teamColor = parseTeamColor(car.teamColorHex)
     val isOut = car.status == "DNF" || car.status == "DSQ"
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp)
+            .testTag("timing_row_${car.driverCode}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -329,8 +342,13 @@ private fun LiveTimingRow(
                 )
             }
         }
-        Box(modifier = Modifier.width(58.dp)) {
+        Column(
+            modifier = Modifier.width(58.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalAlignment = Alignment.Start,
+        ) {
             TireCompoundPill(compound = car.compound, lifePct = if (isOut) null else car.tireLifePct)
+            if (!isOut) InlineTireSparkline(points = car.recentLaps)
         }
         Column(modifier = Modifier.width(68.dp)) {
             val gapText = TelemetryFormat.gap(car.gapSeconds, car.position)

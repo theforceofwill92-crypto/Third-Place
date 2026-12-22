@@ -5,6 +5,7 @@ enum class Discipline(val label: String, val shortLabel: String) {
     STOCK_CAR("Stock Car Oval", "STOCK CAR"),
     ENDURANCE("Endurance Proto", "ENDURANCE"),
     RALLY("World Rally Stage", "RALLY"),
+    MOTO_GP("MotoGP Grand Prix", "MOTOGP"),
 }
 
 enum class CommissionerArchetype(
@@ -19,13 +20,6 @@ enum class CommissionerArchetype(
     MANUFACTURER_DIPLOMAT("OEM Diplomat", "Factory alliances & BoP stability", 1, 2, 10);
 
     val stewardAuthorityBonus: Int get() = techBonus
-}
-
-enum class TrackLayoutType(val label: String) {
-    STREET("Street"),
-    PERMANENT_ROAD("Road Course"),
-    OVAL("Superspeedway"),
-    GRAVEL_STAGE("Gravel Stage"),
 }
 
 enum class SeriesPreset(
@@ -45,6 +39,12 @@ enum class SeriesPreset(
         title = "American Stock Car Series",
         subtitle = "10 Race Teams • 20 Drivers • 12 Ovals & Road Courses",
         discipline = Discipline.STOCK_CAR,
+    ),
+    MOTO_GP(
+        id = "moto_gp",
+        title = "Premier MotoGP World Championship",
+        subtitle = "6 Teams • 12 Riders • 8 Iconic Bike Circuits",
+        discipline = Discipline.MOTO_GP,
     ),
 }
 
@@ -104,6 +104,7 @@ enum class RegulationEffectType {
     SPRINT_WEEKENDS,
     SPEC_PARTS,
     RAIN_TIRE_OVERHAUL,
+    RIDE_HEIGHT_WINGLET_BAN,
 }
 
 enum class RegulationStatus(val label: String) {
@@ -111,14 +112,6 @@ enum class RegulationStatus(val label: String) {
     PASSED("ENACTED"),
     REJECTED("REJECTED"),
     VETOED("VETOED"),
-}
-
-enum class PointsPreset(val label: String, val distribution: List<Int>) {
-    MODERN_25("Modern 25-18", listOf(25, 18, 15, 12, 10, 8, 6, 4, 2, 1)),
-    STOCK_40("Stock Car 40-1", listOf(40, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17)),
-    CLASSIC_10("Classic 10-6", listOf(10, 6, 4, 3, 2, 1)),
-    ENDURANCE_30("Endurance Top 12", listOf(30, 24, 20, 16, 13, 10, 8, 6, 4, 3, 2, 1)),
-    FLAT_CHAOS("Parity Chaos", listOf(16, 14, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)),
 }
 
 data class TrackPoint(
@@ -154,6 +147,8 @@ data class Team(
     val bopBallastKg: Int = 0,
     val bopPowerRestrictionPct: Int = 0,
     val windTunnelBanPct: Int = 0,
+    val isSatellite: Boolean = false,
+    val concessionTier: ConcessionTier = ConcessionTier.NONE,
 ) {
     val carOverall: Int
         get() = ((powerUnit * 0.34) + (aero * 0.36) + (chassis * 0.30)).toInt()
@@ -194,6 +189,7 @@ data class Driver(
     val seasonFastestLaps: Int = 0,
     val penaltyPoints: Int = 0,
     val pendingGridDrop: Int = 0,
+    val injuryRoundsRemaining: Int = 0,
 ) {
     val fullName: String
         get() = "$firstName $lastName"
@@ -262,6 +258,7 @@ data class LiveCarTelemetry(
     val penaltySeconds: Double = 0.0,
     val fastestLap: Boolean = false,
     val positionsGained: Int = 0,
+    val recentLaps: List<LapTelemetryPoint> = emptyList(),
 )
 
 data class RaceLogEntry(
@@ -388,6 +385,7 @@ data class LeagueSettings(
     val strictPenalties: Boolean = false,
     val specPartsActive: Boolean = false,
     val rainTireOverhaulActive: Boolean = false,
+    val rideHeightBanActive: Boolean = false,
 ) {
     val safetyCarSensitivity: Int
         get() = ((safetyCarFrequency / 2.0) * 100.0).toInt().coerceIn(1, 100)

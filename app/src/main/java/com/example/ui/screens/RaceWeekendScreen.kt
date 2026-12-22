@@ -55,14 +55,19 @@ import com.example.model.LeagueState
 import com.example.model.StewardRulingType
 import com.example.model.TrackFlag
 import com.example.ui.components.CircuitMapCanvas
+import com.example.ui.components.DriverTelemetryDetailDialog
 import com.example.ui.components.FlagBannerChip
+import com.example.ui.components.HapticPattern
 import com.example.ui.components.MetricTile
+import com.example.ui.components.RaceControlFlagOverlays
 import com.example.ui.components.RaceHaptics
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.TelemetryCard
 import com.example.ui.components.WeatherChip
 import com.example.ui.components.parseTeamColor
+import com.example.ui.components.shakeOnTrigger
+import kotlinx.coroutines.delay
 import com.example.ui.theme.ApexRed
 import com.example.ui.theme.CautionAmber
 import com.example.ui.theme.FastestPurple
@@ -97,14 +102,36 @@ fun RaceWeekendScreen(
     val teamMap = remember(league.teams) { league.teams.associateBy { it.id } }
     val nextTrack = league.nextTrack
     var showIntervalPrimary by remember { mutableStateOf(false) }
+    var selectedDriverId by remember { mutableStateOf<String?>(null) }
+    var hapticsEnabled by remember { mutableStateOf(true) }
+    var verdictFlashText by remember { mutableStateOf<String?>(null) }
+    var shakeKey by remember { mutableStateOf(0) }
 
     val activeFlag = (livePhase as? LiveRacePhase.Running)?.currentSnapshot?.trackFlag
     val activeIncidentId = (livePhase as? LiveRacePhase.Running)?.activeLiveIncident?.id
-    LaunchedEffect(activeFlag) {
-        if (activeFlag != null) RaceHaptics.flagChanged(view, activeFlag)
+    LaunchedEffect(activeFlag, hapticsEnabled) {
+        if (activeFlag != null) {
+            RaceHaptics.flagChanged(view, activeFlag, hapticsEnabled)
+            if (activeFlag == TrackFlag.RED || activeFlag == TrackFlag.SC) shakeKey++
+        }
     }
-    LaunchedEffect(activeIncidentId) {
-        if (activeIncidentId != null) RaceHaptics.incidentAlert(view)
+    LaunchedEffect(activeIncidentId, hapticsEnabled) {
+        if (activeIncidentId != null) {
+            RaceHaptics.incidentAlert(view, hapticsEnabled)
+            shakeKey++
+        }
+    }
+    LaunchedEffect(verdictFlashText) {
+        if (verdictFlashText != null) {
+            delay(3600L)
+            verdictFlashText = null
+        }
+    }
+
+    if (livePhase is LiveRacePhase.Running && selectedDriverId != null) {
+        livePhase.currentSnapshot.standings.find { it.driverId == selectedDriverId }?.let { car ->
+            DriverTelemetryDetailDialog(car = car, onDismiss = { selectedDriverId = null })
+        }
     }
 
     if (livePhase is LiveRacePhase.Running && livePhase.activeLiveIncident != null) {
@@ -114,15 +141,23 @@ fun RaceWeekendScreen(
             driver = driverMap[inc.driverId],
             team = teamMap[inc.teamId],
             onSelectRuling = { ruling ->
-                RaceHaptics.verdictIssued(view)
+                RaceHaptics.triggerHapticFeedback(view, HapticPattern.PENALTY, hapticsEnabled)
+                verdictFlashText = "${driverMap[inc.driverId]?.code ?: "DRV"}: ${ruling.label}"
+                shakeKey++
                 onResolveLiveIncident(inc.id, ruling)
             },
         )
     }
 
+    Column(modifier = modifier.fillMaxSize().background(Slate950).shakeOnTrigger(shakeKey)) {
+        RaceControlFlagOverlays(
+            trackFlag = activeFlag,
+            verdictFlashText = verdictFlashText,
+        )
     LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
             .background(Slate950),
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -134,32 +169,10 @@ fun RaceWeekendScreen(
                 is LiveRacePhase.Finished -> livePhase.track
                 else -> nextTrack
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(148.dp),
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_circuit_banner),
-                    contentDescription = stringResource(R.string.circuit_banner_desc),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Slate950.copy(alpha = 0.25f), Slate950),
-                            ),
-                        ),
-                )
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
+            Box(modifier = Modifier.fillMaxWidth().height(148.dp)) {
+                Image(painter = painterResource(id = R.drawable.img_circuit_banner), contentDescription = stringResource(R.string.circuit_banner_desc), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(colors = listOf(Slate950.copy(alpha = 0.25f), Slate950))))
+                Column(modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -189,6 +202,22 @@ fun RaceWeekendScreen(
         }
 
         // Branch by LiveRacePhase
+        val sprintRes = league.commercial.lastSprintResult
+        if (livePhase is LiveRacePhase.Running && sprintRes != null && sprintRes.roundNumber == livePhase.roundNumber) {
+            item {
+                val p1 = sprintRes.entries.firstOrNull()
+                val p1Code = driverMap[p1?.driverId]?.code ?: "P1"
+                TelemetryCard(modifier = Modifier.padding(horizontal = 16.dp), borderColor = FastestPurple.copy(alpha = 0.55f)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text("SPRINT RESULT • ${sprintRes.gridFormat.label.uppercase()}", style = MaterialTheme.typography.labelSmall, color = FastestPurple)
+                            Text("Winner: $p1Code (+${p1?.pointsAwarded ?: 0} pts)", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = PureWhite)
+                        }
+                        StatusBadge(label = "COMPLETED", accentColor = FastestPurple)
+                    }
+                }
+            }
+        }
         when (livePhase) {
             is LiveRacePhase.Running -> liveRaceRunningSection(
                 livePhase = livePhase,
@@ -198,6 +227,9 @@ fun RaceWeekendScreen(
                 onSetSpeed = onSetSpeed,
                 onSkipToFlag = onSkipToFlag,
                 onDeployFlag = onDeployFlag,
+                hapticsEnabled = hapticsEnabled,
+                onToggleHaptics = { hapticsEnabled = !hapticsEnabled },
+                onSelectCar = { selectedDriverId = it.driverId },
             )
 
             is LiveRacePhase.Finished -> finishedRaceSection(
@@ -396,5 +428,6 @@ fun RaceWeekendScreen(
                 }
             }
         }
+    }
     }
 }

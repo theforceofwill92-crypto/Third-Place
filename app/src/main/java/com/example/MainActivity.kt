@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddBusiness
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Gavel
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.outlined.AddBusiness
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Gavel
@@ -123,6 +125,7 @@ private val railNavDestinations = listOf(
     NavDestination(PitwallTab.GRID, Icons.Filled.Groups, Icons.Outlined.Groups),
     NavDestination(PitwallTab.ACADEMY, Icons.Filled.School, Icons.Outlined.School),
     NavDestination(PitwallTab.MEDIA, Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
+    NavDestination(PitwallTab.EXPANSION, Icons.Filled.AddBusiness, Icons.Outlined.AddBusiness),
     NavDestination(PitwallTab.OFFICE, Icons.Filled.Gavel, Icons.Outlined.Gavel),
     NavDestination(PitwallTab.SAVE, Icons.Filled.Save, Icons.Outlined.Save),
 )
@@ -216,7 +219,7 @@ fun ApexPitwallApp(viewModel: LeagueViewModel = viewModel()) {
                         NavigationBar(containerColor = Slate925, tonalElevation = 0.dp, windowInsets = WindowInsets.navigationBars) {
                             bottomNavDestinations.forEach { dest ->
                                 val selected = uiState.selectedTab == dest.tab ||
-                                    (dest.tab == PitwallTab.OFFICE && (uiState.selectedTab == PitwallTab.ACADEMY || uiState.selectedTab == PitwallTab.MEDIA))
+                                    (dest.tab == PitwallTab.OFFICE && (uiState.selectedTab == PitwallTab.ACADEMY || uiState.selectedTab == PitwallTab.MEDIA || uiState.selectedTab == PitwallTab.EXPANSION))
                                 val badgeCount = if (dest.tab == PitwallTab.OFFICE) uiState.league.pendingIncidentCount else 0
                                 val isLiveRace = dest.tab == PitwallTab.RACE && uiState.liveRacePhase is LiveRacePhase.Running
                                 NavigationBarItem(

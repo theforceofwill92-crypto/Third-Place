@@ -148,9 +148,11 @@ object RaceDirectorEngine {
     }
 
     fun applyFlagSentiment(state: LeagueState, flag: TrackFlag, lap: Int): LeagueState {
+        val nextWx = state.nextTrack?.primaryWeather
+        val isDry = nextWx == com.example.model.WeatherCondition.CLEAR || nextWx == com.example.model.WeatherCondition.CLOUDY
         val (fanDelta, repDelta, oemDelta) = when (flag) {
-            TrackFlag.RED -> Triple(2, -1, -2)
-            TrackFlag.SC -> Triple(2, 0, -1)
+            TrackFlag.RED -> if (isDry) Triple(-2, -4, -3) else Triple(3, 0, -1)
+            TrackFlag.SC -> if (isDry && lap >= 4) Triple(3, -1, -1) else Triple(2, 0, -1)
             TrackFlag.VSC -> Triple(0, 1, 1)
             TrackFlag.YELLOW -> Triple(0, 0, 0)
             TrackFlag.GREEN -> Triple(1, 0, 0)
@@ -163,7 +165,11 @@ object RaceDirectorEngine {
                 season = state.season,
                 category = "RACE CONTROL",
                 title = "Live ${flag.label} Deployed (Lap $lap)",
-                body = "Director intervened during live race playback, reshaping strategy and restart drama.",
+                body = if (flag == TrackFlag.RED && isDry) {
+                    "Teams criticized the dry-weather Red Flag suspension, sparking paddock debate."
+                } else {
+                    "Director intervened during live race playback, reshaping strategy and restart drama."
+                },
                 highlightColor = if (flag == TrackFlag.RED) "RED" else "AMBER",
             )
         } else null

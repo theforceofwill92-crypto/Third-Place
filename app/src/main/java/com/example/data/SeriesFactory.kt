@@ -28,12 +28,14 @@ object SeriesFactory {
         val baseTemplate = StarterDatabase.getRuleTemplate(discipline)
         val baseFan = when (discipline) {
             Discipline.STOCK_CAR -> 82
+            Discipline.MOTO_GP -> 84
             Discipline.FORMULA -> 78
             Discipline.ENDURANCE -> 72
             Discipline.RALLY -> 70
         }
         val baseOem = when (discipline) {
             Discipline.ENDURANCE -> 80
+            Discipline.MOTO_GP -> 78
             Discipline.FORMULA -> 74
             Discipline.STOCK_CAR -> 76
             Discipline.RALLY -> 72
@@ -43,6 +45,7 @@ object SeriesFactory {
         val tvM = era.tvRevenueBaseM * when (discipline) {
             Discipline.FORMULA -> 1.0
             Discipline.STOCK_CAR -> 0.85
+            Discipline.MOTO_GP -> 0.70
             Discipline.ENDURANCE -> 0.65
             Discipline.RALLY -> 0.45
         }
@@ -63,6 +66,7 @@ object SeriesFactory {
     ): LeagueState {
         val preset = when (discipline) {
             Discipline.STOCK_CAR -> SeriesPreset.AMERICAN_STOCK_CAR
+            Discipline.MOTO_GP -> SeriesPreset.MOTO_GP
             else -> SeriesPreset.GLOBAL_FORMULA
         }
         val baseState = StarterDatabase.createInitialLeague(preset, archetype)

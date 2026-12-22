@@ -77,6 +77,23 @@ internal object DisciplineRaceMechanics {
                     commentaryNote = if (stageVar < -1.45 && rng.nextDouble() < 0.2) "Blistering gravel stage split from ${car.driver.code}" else null,
                 )
             }
+
+            Discipline.MOTO_GP -> {
+                // Lean-angle high-side/low-side risk escalates when tires drop below 42%
+                val slipstream = if (gapToCarAhead in 0.01..0.95) -rng.nextDouble(0.35, 0.72) else 0.0
+                val tireRiskMult = if (car.tireLife < 42.0) 2.25 else 1.0
+                val aggRisk = (car.driver.aggression - 70).coerceAtLeast(0) * 0.018
+                val kneeSave = rng.nextDouble() < 0.04 && car.tireLife < 55.0
+                LapDisciplineResult(
+                    deltaSeconds = slipstream + (if (kneeSave) 0.55 else 0.0),
+                    dnfMultiplier = (1.15 + aggRisk) * tireRiskMult,
+                    commentaryNote = when {
+                        kneeSave -> "Massive elbow save by ${car.driver.code} at full lean angle!"
+                        slipstream < -0.62 && rng.nextDouble() < 0.14 -> "${car.driver.code} slingshots out of the slipstream"
+                        else -> null
+                    },
+                )
+            }
         }
     }
 }

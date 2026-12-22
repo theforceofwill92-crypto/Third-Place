@@ -103,6 +103,13 @@ enum class NextSeasonRuleTemplate(
         effectType = RegulationEffectType.COST_CAP_DOWN,
         effectSummary = "Cost cap -$15M next cycle",
     ),
+    RIDE_HEIGHT_WINGLET_BAN(
+        codePrefix = "MS",
+        title = "Ride-Height & Winglet Ban",
+        description = "Eliminates ride-height devices and oversized front winglets to curb dirty air and boost close overtaking.",
+        effectType = RegulationEffectType.RIDE_HEIGHT_WINGLET_BAN,
+        effectSummary = "Better overtaking & parity (+Fans, -Aero edge)",
+    ),
 }
 
 data class CostCapAuditRow(
@@ -333,6 +340,8 @@ object RegulationEngine {
                     if (team.chassis < 85) true to "Stabilizes balance" else false to "Favors deg racers"
                 RegulationEffectType.STRICT_PENALTIES ->
                     if (team.complianceWarnings == 0) true to "Supports strict policing" else false to "Fears harsh fines"
+                RegulationEffectType.RIDE_HEIGHT_WINGLET_BAN ->
+                    if (team.isSatellite || team.aero < 90 || !isTop) true to "Cuts aero wake" else false to "Protects aero IP"
             }
             TeamVoteBreakdown(team.id, team.name, team.shortName, team.primaryColorHex, votedFor, reason)
         }
@@ -390,6 +399,7 @@ object RegulationEngine {
                 RegulationEffectType.SPRINT_WEEKENDS -> { fanShift = 5; settings.copy(sprintWeekends = true) }
                 RegulationEffectType.SPEC_PARTS -> { fanShift = 3; oemShift = -4; settings.copy(specPartsActive = true) }
                 RegulationEffectType.RAIN_TIRE_OVERHAUL -> { fanShift = 2; oemShift = 2; settings.copy(rainTireOverhaulActive = true) }
+                RegulationEffectType.RIDE_HEIGHT_WINGLET_BAN -> { fanShift = 5; oemShift = -2; settings.copy(rideHeightBanActive = true) }
             }
         }
         val updatedRegs = state.regulations.map {

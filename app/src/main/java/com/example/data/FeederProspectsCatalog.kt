@@ -15,6 +15,7 @@ object FeederProspectsCatalog {
         Discipline.STOCK_CAR -> if (tier == FeederTier.TIER_2) "Xfinity Series" else "Craftsman Truck Series"
         Discipline.ENDURANCE -> if (tier == FeederTier.TIER_2) "LMP2 / GT3 Pro" else "GT4 Cup"
         Discipline.RALLY -> if (tier == FeederTier.TIER_2) "WRC2" else "Junior WRC"
+        Discipline.MOTO_GP -> if (tier == FeederTier.TIER_2) "Moto2" else "Moto3"
     }
 
     private data class SeedSpec(
@@ -52,9 +53,19 @@ object FeederProspectsCatalog {
         SeedSpec("fp_24", "Tyson Vance", "VNC", "USA", 18, 8, null, FeederTier.TIER_3, 74, 82, 73, 83, 12, 6.2),
     )
 
+    private val motoSeeds: List<SeedSpec> = listOf(
+        SeedSpec("mp_01", "Matteo Corsi", "CRS", "ITA", 20, 0, null, FeederTier.TIER_2, 84, 94, 80, 82, 34, 1.4),
+        SeedSpec("mp_02", "Alvaro Serrano", "SRN", "ESP", 21, 1, null, FeederTier.TIER_2, 83, 91, 82, 80, 32, 1.8),
+        SeedSpec("mp_03", "Riku Takahashi", "TKH", "JPN", 20, 4, null, FeederTier.TIER_2, 82, 89, 81, 84, 29, 2.2),
+        SeedSpec("mp_04", "David Alonso-Gil", "ALG", "COL", 18, 2, null, FeederTier.TIER_3, 79, 95, 76, 86, 18, 1.1),
+        SeedSpec("mp_05", "Ivan Ortola", "ORT", "ESP", 19, 3, null, FeederTier.TIER_3, 78, 88, 77, 74, 16, 1.3),
+        SeedSpec("mp_06", "Angel Piqueras", "PQR", "ESP", 18, 5, null, FeederTier.TIER_3, 77, 90, 75, 78, 14, 0.9),
+    )
+
     fun createProspects(state: LeagueState): List<ProspectDriver> {
         val teamIds = state.teams.map { it.id }
-        return seeds.map { s ->
+        val pool = if (state.discipline == Discipline.MOTO_GP) motoSeeds else seeds
+        return pool.map { s ->
             ProspectDriver(
                 id = s.id,
                 name = s.name,

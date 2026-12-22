@@ -2,6 +2,7 @@ package com.example.engine
 
 import com.example.model.Driver
 import com.example.model.IncidentTicket
+import com.example.model.LapTelemetryPoint
 import com.example.model.LeagueSettings
 import com.example.model.QualifyingEntry
 import com.example.model.RaceLogEntry
@@ -34,6 +35,7 @@ object RaceSimulationEngine {
         settings: LeagueSettings,
         isFinale: Boolean,
         seed: Long = System.currentTimeMillis() + roundNumber * 97L,
+        featurePointsOverride: List<Int>? = null,
     ): FullRaceSimulationOutput {
         val rng = Random(seed)
         val teamMap = teams.associateBy { it.id }
@@ -47,6 +49,8 @@ object RaceSimulationEngine {
         var redFlagCount = 0
         val events = mutableListOf<RaceLogEntry>()
         val incidents = mutableListOf<IncidentTicket>()
+        val injuredRiderRounds = mutableMapOf<String, Int>()
+        val isMotoGp = settings.discipline == com.example.model.Discipline.MOTO_GP
 
         val isWetStart = weather == WeatherCondition.RAIN || weather == WeatherCondition.STORM || weather == WeatherCondition.DAMP
         val baseStops = if (settings.mandatoryTwoStop && !isWetStart) 2 else if (track.tireWearFactor * settings.tireWearMultiplier > 1.15) 2 else 1
@@ -174,16 +178,21 @@ object RaceSimulationEngine {
                 val reliabilityRisk = (100 - car.team.reliability) / 100.0
                 val crashRisk = (car.driver.aggression / 100.0) * (if (weather.gripMultiplier < 0.9) 1.7 else 1.0)
                 val dnfProb = (0.0011 + reliabilityRisk * 0.0065 + crashRisk * 0.0022) * settings.mechanicalFailureRate * discMod.dnfMultiplier
-                if (lap > 1 && rng.nextDouble() < dnfProb && cars.count { it.status == "RUN" } > 10) {
+                if (lap > 1 && rng.nextDouble() < dnfProb && cars.count { it.status == "RUN" } > (if (isMotoGp) 6 else 10)) {
                     car.status = "DNF"
-                    car.dnfReason = RaceSimulationHelpers.dnfReasons.random(rng)
+                    val reason = if (isMotoGp) RaceSimulationHelpers.motoGpCrashReasons.random(rng) else RaceSimulationHelpers.dnfReasons.random(rng)
+                    car.dnfReason = reason
+                    val isCrashInjury = isMotoGp && reason.contains("Side", ignoreCase = true) || (isMotoGp && reason.contains("Crash", ignoreCase = true))
+                    if (isCrashInjury && rng.nextDouble() < (if (weather.gripMultiplier < 0.9) 0.55 else 0.34)) {
+                        injuredRiderRounds[car.driver.id] = rng.nextInt(1, 4)
+                    }
                     lapNewEvents.add(
                         RaceLogEntry(
                             id = "ev_r${roundNumber}_dnf_${lap}_${car.driver.code}",
                             lap = lap,
                             flag = TrackFlag.YELLOW,
                             headline = "${car.driver.code} Out — ${car.dnfReason}",
-                            detail = "${car.team.shortName} car #${car.driver.number} retires on lap $lap.",
+                            detail = "${car.team.shortName} #${car.driver.number} retires on lap $lap${if (injuredRiderRounds.containsKey(car.driver.id)) " (Medical review: ${injuredRiderRounds[car.driver.id]} Rd out)" else ""}.",
                             accentType = "DANGER",
                         ),
                     )
@@ -242,6 +251,8 @@ object RaceSimulationEngine {
                 car.lapsCompleted = lap
                 val wearRate = baseWearRate(car.compound) * track.tireWearFactor * settings.tireWearMultiplier * (1.08 - (car.driver.tireMgmt - 70) * 0.004)
                 car.tireLife = max(8.0, car.tireLife - wearRate * (if (trackFlag == TrackFlag.SC) 0.45 else 1.0))
+                car.recentLaps.add(LapTelemetryPoint(lapNumber = lap, tireLifePct = car.tireLife.toInt().coerceIn(0, 100), lapTimeSeconds = finalLapTime))
+                if (car.recentLaps.size > 10) car.recentLaps.removeAt(0)
                 car.trackProgress = (((car.totalSeconds / track.baseLapSeconds) % 1.0).toFloat() + lap * 0.17f) % 1.0f
             }
 
@@ -300,7 +311,7 @@ object RaceSimulationEngine {
 
         val fastestCar = cars.filter { it.status == "RUN" && it.bestLap < 1000.0 }.minByOrNull { it.bestLap }
         val isDoublePoints = isFinale && settings.doublePointsFinale
-        val finalResults = RaceSimulationHelpers.buildFinalResults(cars, fastestCar, settings, isDoublePoints)
+        val finalResults = RaceSimulationHelpers.buildFinalResults(cars, fastestCar, settings, isDoublePoints, featurePointsOverride)
         val winner = finalResults.firstOrNull()
         val winnerDriver = driverMap[winner?.driverId]
         val winnerTeam = teamMap[winner?.teamId]
@@ -324,7 +335,7 @@ object RaceSimulationEngine {
             snapshots.dropLast(1) + snapshots.last().copy(latestEvents = events.takeLast(14).reversed())
         } else snapshots
 
-        return FullRaceSimulationOutput(updatedSnapshots, result, incidents)
+        return FullRaceSimulationOutput(updatedSnapshots, result, incidents, injuredRiderRounds)
     }
 
     private fun nextWeather(w: WeatherCondition, rng: Random): WeatherCondition = when (w) {
@@ -361,7 +372,8 @@ object RaceSimulationEngine {
         rng: Random,
     ): Double {
         val rawCar = RegulationEngine.effectiveCarScore(car.team, track, settings)
-        val carRating = if (settings.bopEnabled) rawCar + (avgCarRating - rawCar) * 0.45 else rawCar
+        val aeroBanAdj = if (settings.rideHeightBanActive) rawCar + (88.0 - rawCar) * 0.22 else rawCar
+        val carRating = if (settings.bopEnabled) aeroBanAdj + (avgCarRating - aeroBanAdj) * 0.45 else aeroBanAdj
         val driverRating = car.driver.pace * 0.42 + car.driver.racecraft * 0.25 + car.driver.consistency * 0.18 +
             (if (weather.gripMultiplier < 0.94) car.driver.wetSkill else car.driver.tireMgmt) * 0.15
         val compoundOffset = when (car.compound) {

@@ -20,6 +20,7 @@ object LeagueEngine {
         state: LeagueState,
         raceResult: RaceResult,
         newIncidents: List<IncidentTicket>,
+        injuredRiderRounds: Map<String, Int> = emptyMap(),
     ): LeagueState {
         val resultByDriver = raceResult.results.associateBy { it.driverId }
         val teamPointsDelta = mutableMapOf<String, Int>()
@@ -122,6 +123,10 @@ object LeagueEngine {
             highlightColor = if (newIncidents.isNotEmpty()) "AMBER" else "GREEN",
         )
 
+        val (postInjuryDrivers, medicalNews) = MotoGpEngine.applyPostRaceInjuries(
+            state.copy(drivers = updatedDrivers),
+            injuredRiderRounds,
+        )
         return state.copy(
             currentRoundIndex = nextIdx,
             seasonComplete = seasonDone,
@@ -129,11 +134,11 @@ object LeagueEngine {
             manufacturerSupport = newOem,
             tvRevenueM = newTvRev,
             teams = updatedTeams,
-            drivers = updatedDrivers,
+            drivers = postInjuryDrivers,
             completedRaces = state.completedRaces + raceResult,
             pendingQualifying = emptyList(),
             activeIncidents = newIncidents + state.activeIncidents,
-            newsFeed = (listOf(headlineNews) + state.newsFeed).take(30),
+            newsFeed = (medicalNews + listOf(headlineNews) + state.newsFeed).take(30),
             lastSavedTimestamp = System.currentTimeMillis(),
         )
     }

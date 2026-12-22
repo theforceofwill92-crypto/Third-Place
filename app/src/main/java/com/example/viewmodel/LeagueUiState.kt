@@ -14,6 +14,7 @@ enum class PitwallTab(val label: String) {
     GRID("Standings"),
     ACADEMY("Academy"),
     MEDIA("Media"),
+    EXPANSION("Expansion"),
     OFFICE("Office"),
     SAVE("Archive"),
 }

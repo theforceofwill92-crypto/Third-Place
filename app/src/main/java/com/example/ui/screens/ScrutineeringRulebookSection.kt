@@ -53,6 +53,7 @@ import com.example.engine.RegulationEngine
 import com.example.model.LeagueState
 import com.example.model.RegulationProposal
 import com.example.model.RegulationStatus
+import com.example.model.SprintConfig
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.TelemetryCard
@@ -73,12 +74,16 @@ internal fun ScrutineeringRulebookSection(
     league: LeagueState,
     onProposeRegulation: (NextSeasonRuleTemplate) -> Unit,
     onResolveRegulation: (String, Boolean) -> Unit,
+    onRatifySprintConfig: (SprintConfig) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        item {
+            SprintFormatEditorCard(league = league, onRatifySprintConfig = onRatifySprintConfig)
+        }
         item {
             SectionHeader(
                 eyebrow = "Next Season • ${league.season + 1} Ballot",
