@@ -41,7 +41,7 @@ object SeriesFactory {
             Discipline.RALLY -> 72
         }
         val baseSteward = 76
-        val capM = (baseTemplate.costCapM * era.costCapMultiplier).roundToInt().toDouble().coerceIn(25.0, 220.0)
+        val capM = era.costCapLimitOverride ?: (baseTemplate.costCapM * era.costCapMultiplier).roundToInt().toDouble().coerceIn(25.0, 220.0)
         val tvM = era.tvRevenueBaseM * when (discipline) {
             Discipline.FORMULA -> 1.0
             Discipline.STOCK_CAR -> 0.85
@@ -85,8 +85,9 @@ object SeriesFactory {
             } else {
                 template.pointsPreset
             },
-            mechanicalFailureRate = (template.mechanicalFailureRate * era.mechanicalFailureMultiplier).coerceIn(0.3, 2.2),
+            mechanicalFailureRate = (template.mechanicalFailureRate * era.mechanicalFailureMultiplier).coerceIn(0.3, 2.8),
             tireWearMultiplier = (template.tireWearMultiplier * era.tireWearMultiplier).coerceIn(0.6, 1.8),
+            sprintWeekends = era == StartingEra.MODERN_STREAMING && template.sprintWeekends,
         )
 
         val eraNews = PaddockNewsItem(
@@ -120,15 +121,19 @@ object SeriesFactory {
         }
 
         val adjustedTeams = baseState.teams.map { t ->
-            val scale = preview.costCapM / baseState.settings.costCapM.coerceAtLeast(1.0)
+            val rawScale = if (era.costCapLimitOverride != null && era == StartingEra.TURBO_80S) era.sponsorCashMultiplier
+                else (preview.costCapM / baseState.settings.costCapM.coerceAtLeast(1.0)).coerceIn(0.7, 2.2)
             t.copy(
-                budgetM = (t.budgetM * scale).roundToInt().toDouble().coerceAtLeast(18.0),
-                spendingM = (t.spendingM * scale).roundToInt().toDouble().coerceAtLeast(15.0),
+                budgetM = (t.budgetM * rawScale).roundToInt().toDouble().coerceAtLeast(18.0),
+                spendingM = (t.spendingM * rawScale).roundToInt().toDouble().coerceAtLeast(15.0),
             )
         }
 
         val adjustedCalendar = baseState.calendar.mapIndexed { idx, track ->
-            track.copy(contractYears = if (idx % 3 == 0) 1 else if (idx % 2 == 0) 2 else 3)
+            track.copy(
+                contractYears = if (idx % 3 == 0) 1 else if (idx % 2 == 0) 2 else 3,
+                safetyCarFactor = (track.safetyCarFactor * era.safetyFactorMultiplier).coerceIn(0.35, 2.4),
+            )
         }
 
         return baseState.copy(

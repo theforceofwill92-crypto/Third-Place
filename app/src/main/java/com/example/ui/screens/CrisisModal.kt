@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.audio.TelemetryAudio
 import com.example.model.CrisisChoice
 import com.example.model.IncidentSeverity
 import com.example.model.RichCrisisScenario
@@ -126,7 +127,10 @@ fun CrisisModal(
                     CrisisChoiceCard(
                         choice = choice,
                         testTag = "crisis_choice_$idx",
-                        onClick = { onSelectChoice(choice.id) },
+                        onClick = {
+                            TelemetryAudio.playStewardGavel()
+                            onSelectChoice(choice.id)
+                        },
                     )
                 }
 

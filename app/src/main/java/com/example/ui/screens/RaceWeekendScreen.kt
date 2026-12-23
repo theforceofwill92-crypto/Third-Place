@@ -50,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.audio.FlagChimeType
+import com.example.audio.TelemetryAudio
 import com.example.engine.TelemetryFormat
 import com.example.model.LeagueState
 import com.example.model.StewardRulingType
@@ -109,23 +111,26 @@ fun RaceWeekendScreen(
 
     val activeFlag = (livePhase as? LiveRacePhase.Running)?.currentSnapshot?.trackFlag
     val activeIncidentId = (livePhase as? LiveRacePhase.Running)?.activeLiveIncident?.id
+    val activeLap = (livePhase as? LiveRacePhase.Running)?.currentSnapshot?.lap
+    val isFinishedRace = livePhase is LiveRacePhase.Finished
     LaunchedEffect(activeFlag, hapticsEnabled) {
         if (activeFlag != null) {
             RaceHaptics.flagChanged(view, activeFlag, hapticsEnabled)
+            val chime = when (activeFlag) { TrackFlag.RED -> FlagChimeType.RED; TrackFlag.GREEN -> FlagChimeType.GREEN; else -> FlagChimeType.YELLOW }
+            TelemetryAudio.playFlagChime(chime)
             if (activeFlag == TrackFlag.RED || activeFlag == TrackFlag.SC) shakeKey++
         }
     }
+    LaunchedEffect(activeLap) {
+        val snap = (livePhase as? LiveRacePhase.Running)?.currentSnapshot ?: return@LaunchedEffect
+        if (snap.radar.crossoverAlert != null || snap.standings.any { it.status == "PIT" || (it.status == "RUN" && it.tireLifePct <= 22) }) TelemetryAudio.playPitBoxBeep()
+    }
+    LaunchedEffect(isFinishedRace) { if (isFinishedRace) TelemetryAudio.playPodiumFanfare() }
     LaunchedEffect(activeIncidentId, hapticsEnabled) {
-        if (activeIncidentId != null) {
-            RaceHaptics.incidentAlert(view, hapticsEnabled)
-            shakeKey++
-        }
+        if (activeIncidentId != null) { RaceHaptics.incidentAlert(view, hapticsEnabled); shakeKey++ }
     }
     LaunchedEffect(verdictFlashText) {
-        if (verdictFlashText != null) {
-            delay(3600L)
-            verdictFlashText = null
-        }
+        if (verdictFlashText != null) { delay(3600L); verdictFlashText = null }
     }
 
     if (livePhase is LiveRacePhase.Running && selectedDriverId != null) {
@@ -142,6 +147,7 @@ fun RaceWeekendScreen(
             team = teamMap[inc.teamId],
             onSelectRuling = { ruling ->
                 RaceHaptics.triggerHapticFeedback(view, HapticPattern.PENALTY, hapticsEnabled)
+                TelemetryAudio.playStewardGavel()
                 verdictFlashText = "${driverMap[inc.driverId]?.code ?: "DRV"}: ${ruling.label}"
                 shakeKey++
                 onResolveLiveIncident(inc.id, ruling)

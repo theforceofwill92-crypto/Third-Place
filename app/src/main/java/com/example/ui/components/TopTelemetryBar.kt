@@ -1,18 +1,25 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +52,9 @@ fun TopTelemetryBar(
     league: LeagueState,
     onOpenPaddockMenu: () -> Unit,
     onOpenDebugDrawer: () -> Unit,
+    audioMuted: Boolean = false,
+    onToggleAudioMute: () -> Unit = {},
+    onOpenBreakawayWarRoom: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val roundLabel = if (league.seasonComplete) {
@@ -85,6 +95,17 @@ fun TopTelemetryBar(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
+                    onClick = onToggleAudioMute,
+                    modifier = Modifier.testTag("audio_mute_button"),
+                ) {
+                    Icon(
+                        imageVector = if (audioMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = if (audioMuted) "Unmute telemetry audio" else "Mute telemetry audio",
+                        tint = if (audioMuted) Slate400 else TelemetryCyan,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(
                     onClick = onOpenPaddockMenu,
                     modifier = Modifier.testTag("paddock_menu_button"),
                 ) {
@@ -115,10 +136,63 @@ fun TopTelemetryBar(
                 .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            HeaderMetricPill("ERA", league.startingEra.badgeCode, CautionAmber)
             HeaderMetricPill("APP", "${league.commissionerReputation}%", if (league.commissionerReputation >= 70) SectorGreen else ApexRed)
             HeaderMetricPill("FAN", "${league.fanInterest}%", if (league.fanInterest >= 70) TelemetryCyan else CautionAmber)
             HeaderMetricPill("OEM", "${league.manufacturerSupport}%", if (league.manufacturerSupport >= 70) SectorGreen else CautionAmber)
             HeaderMetricPill("TREAS", TelemetryFormat.moneyM(league.commercial.cashReserveM), PureWhite)
+        }
+        val breakaway = league.commercial.breakaway
+        if (breakaway.threatLevel > 25 || breakaway.isActive) {
+            val schismAccent = if (breakaway.isActive || breakaway.threatLevel >= 70) ApexRed else CautionAmber
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .background(schismAccent.copy(alpha = 0.14f))
+                    .clickable(onClick = onOpenBreakawayWarRoom)
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("paddock_schism_meter"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Filled.Warning, contentDescription = "Breakaway schism alert", tint = schismAccent, modifier = Modifier.size(16.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(
+                            text = if (breakaway.isActive) "SCHISM ACTIVE: ${breakaway.rivalSeriesName}" else "PADDOCK SCHISM THREAT",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = schismAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "${breakaway.threatLevel}% • WAR ROOM",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = schismAccent,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Slate800),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth((breakaway.threatLevel / 100f).coerceIn(0f, 1f))
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(schismAccent),
+                        )
+                    }
+                }
+            }
         }
         HorizontalDivider(color = Slate800, thickness = 1.dp)
     }

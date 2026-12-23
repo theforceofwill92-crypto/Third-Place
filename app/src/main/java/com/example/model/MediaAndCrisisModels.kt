@@ -118,4 +118,28 @@ data class CommercialState(
     val sprintConfig: SprintConfig = SprintConfig(),
     val lastSprintResult: SprintRaceResult? = null,
     val pendingDraftTeamId: String? = null,
+    val hallOfFame: List<HallOfFameInductee> = emptyList(),
+    val breakaway: BreakawayState = BreakawayState(),
+    val rivalries: List<Rivalry> = emptyList(),
+    val pendingPressConference: PressConferenceSession? = null,
+)
+
+enum class HallOfFameTier(val label: String) {
+    FIRST_BALLOT_LEGEND("First-Ballot Legend"),
+    MODERN_ICON("Modern Icon"),
+    CULT_HERO("Cult Hero"),
+}
+
+data class HallOfFameInductee(
+    val id: String,
+    val name: String,
+    val nationality: String,
+    val discipline: Discipline,
+    val retiredYear: Int,
+    val totalChampionships: Int,
+    val careerWins: Int,
+    val careerPodiums: Int,
+    val iconicTeam: String,
+    val hallOfFameTier: HallOfFameTier,
+    val inductionQuote: String,
 )

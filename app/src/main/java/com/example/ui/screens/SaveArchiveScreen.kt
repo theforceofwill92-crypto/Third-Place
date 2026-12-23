@@ -348,6 +348,10 @@ fun SaveArchiveScreen(
             }
         }
 
+        if (league.commercial.hallOfFame.isNotEmpty()) {
+            item { HallOfFameArchiveSection(league.commercial.hallOfFame) }
+        }
+
         if (league.commercial.historicMilestones.isNotEmpty()) {
             item { SectionHeader(eyebrow = "Commissioner History", title = "Historic Milestones") }
             items(league.commercial.historicMilestones.take(12)) { milestone ->

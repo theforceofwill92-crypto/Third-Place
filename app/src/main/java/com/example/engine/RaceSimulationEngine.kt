@@ -8,6 +8,7 @@ import com.example.model.QualifyingEntry
 import com.example.model.RaceLogEntry
 import com.example.model.RaceResult
 import com.example.model.RaceSnapshot
+import com.example.model.Rivalry
 import com.example.model.Team
 import com.example.model.TireCompound
 import com.example.model.Track
@@ -36,12 +37,14 @@ object RaceSimulationEngine {
         isFinale: Boolean,
         seed: Long = System.currentTimeMillis() + roundNumber * 97L,
         featurePointsOverride: List<Int>? = null,
+        rivalries: List<Rivalry> = emptyList(),
     ): FullRaceSimulationOutput {
         val rng = Random(seed)
         val teamMap = teams.associateBy { it.id }
         val driverMap = drivers.associateBy { it.id }
 
         val orderedQuali = qualifying.ifEmpty { simulateQualifying(track, teams, drivers, seed) }
+        val weatherCell = WeatherCellSimulator.createForTrack(track, rng)
         var weather = track.primaryWeather
         var trackFlag = TrackFlag.GREEN
         var safetyCarLapsLeft = 0
@@ -51,6 +54,11 @@ object RaceSimulationEngine {
         val incidents = mutableListOf<IncidentTicket>()
         val injuredRiderRounds = mutableMapOf<String, Int>()
         val isMotoGp = settings.discipline == com.example.model.Discipline.MOTO_GP
+        val battleStreaks = mutableMapOf<String, Int>()
+        val triggeredRivalPairs = mutableSetOf<String>()
+        val rivalryEvents = mutableListOf<RivalryEscalationEvent>()
+        var hadBoilingClash = false
+        var hadWeatherGambleUpset = false
 
         val isWetStart = weather == WeatherCondition.RAIN || weather == WeatherCondition.STORM || weather == WeatherCondition.DAMP
         val baseStops = if (settings.mandatoryTwoStop && !isWetStart) 2 else if (track.tireWearFactor * settings.tireWearMultiplier > 1.15) 2 else 1
@@ -99,21 +107,14 @@ object RaceSimulationEngine {
 
         var lap = 1
         while (lap <= totalLaps) {
-            if (lap > 3 && rng.nextDouble() < track.weatherVolatility * 0.045) {
-                val prev = weather
-                weather = nextWeather(weather, rng)
-                if (weather != prev) {
-                    events.add(
-                        RaceLogEntry(
-                            id = "ev_r${roundNumber}_wx_$lap",
-                            lap = lap,
-                            flag = trackFlag,
-                            headline = "Weather Shift: ${weather.label}",
-                            detail = "Track surface transitioning from ${prev.label} to ${weather.label}.",
-                            accentType = "CYAN",
-                        ),
-                    )
-                }
+            val (radarState, crossoverAlert) = weatherCell.stepLap()
+            val prevWeather = weather
+            weather = weatherCell.currentCondition()
+            if (crossoverAlert != null) {
+                hadWeatherGambleUpset = true
+                events.add(RaceLogEntry("ev_r${roundNumber}_cross_$lap", lap, trackFlag, crossoverAlert, "Track wetness now ${radarState.trackWetness}% (${radarState.rainIntensity.label}).", "CYAN"))
+            } else if (weather != prevWeather) {
+                events.add(RaceLogEntry("ev_r${roundNumber}_wx_$lap", lap, trackFlag, "Weather Shift: ${weather.label}", "Wetness ${radarState.trackWetness}% (${radarState.rainIntensity.label}).", "CYAN"))
             }
 
             if (safetyCarLapsLeft > 0) {
@@ -212,12 +213,13 @@ object RaceSimulationEngine {
                     continue
                 }
 
-                val wrongTire = isWrongTire(weather, car.compound)
+                val wrongTire = WeatherCellSimulator.isWrongCompoundForWetness(radarState.trackWetness, car.compound)
+                val stayOutGamble = wrongTire && rng.nextDouble() < 0.38
                 val mandatoryStopPending = lap > (track.laps * 0.72).toInt() && car.pits < car.pitTargetStops
                 val lowGripPit = car.tireLife < (if (trackFlag == TrackFlag.SC || trackFlag == TrackFlag.VSC) 48.0 else 28.0)
 
                 var pitLoss = 0.0
-                if (lap > 2 && lap < track.laps - 1 && (wrongTire || lowGripPit || mandatoryStopPending)) {
+                if (lap > 2 && lap < track.laps - 1 && ((wrongTire && !stayOutGamble) || lowGripPit || mandatoryStopPending)) {
                     car.pits++
                     car.wasInPitThisLap = true
                     val crewBonus = (car.team.pitCrew - 80) * 0.06
@@ -238,7 +240,8 @@ object RaceSimulationEngine {
                     car.freshTireLapsLeft = 2
                 }
 
-                val finalLapTime = max(12.0, computeLapTime(car, track, weather, trackFlag, settings, avgCarRating, lap, rng) + discMod.deltaSeconds)
+                val gamblePenalty = if (stayOutGamble) WeatherCellSimulator.wrongCompoundPenaltySeconds(radarState.trackWetness, car.compound) else 0.0
+                val finalLapTime = max(12.0, computeLapTime(car, track, weather, trackFlag, settings, avgCarRating, lap, rng) + discMod.deltaSeconds + gamblePenalty)
                 if (trackFlag == TrackFlag.SC && car.totalSeconds - leaderTime > 12.0) {
                     car.totalSeconds = leaderTime + 2.0 + rng.nextDouble(0.2, 6.0)
                 }
@@ -295,8 +298,12 @@ object RaceSimulationEngine {
                     ),
                 )
             }
+            val rivOutcome = RivalryRaceStep.evaluateLapBattles(lap, roundNumber, trackFlag, sortedCars, rivalries, battleStreaks, triggeredRivalPairs, rng)
+            if (rivOutcome.hadBoilingClash) hadBoilingClash = true
+            rivalryEvents.addAll(rivOutcome.newEscalations)
+            lapNewEvents.addAll(rivOutcome.lapEvents)
             events.addAll(lapNewEvents.take(2))
-            snapshots.add(RaceSimulationHelpers.buildSnapshot(lap, totalLaps, weather, trackFlag, track, sortedCars, bestLapOverall, events, lapLiveIncident))
+            snapshots.add(RaceSimulationHelpers.buildSnapshot(lap, totalLaps, weather, trackFlag, track, sortedCars, bestLapOverall, events, lapLiveIncident, radarState, rivOutcome.duelingDriverIds))
 
             if (settings.greenWhiteChecker && !gwcTriggered && lap >= totalLaps - 1 && (trackFlag == TrackFlag.SC || trackFlag == TrackFlag.RED)) {
                 gwcTriggered = true
@@ -335,7 +342,8 @@ object RaceSimulationEngine {
             snapshots.dropLast(1) + snapshots.last().copy(latestEvents = events.takeLast(14).reversed())
         } else snapshots
 
-        return FullRaceSimulationOutput(updatedSnapshots, result, incidents, injuredRiderRounds)
+        val fanBonus = if (hadBoilingClash) rng.nextInt(2, 6) else if (rivalryEvents.isNotEmpty()) 1 else 0
+        return FullRaceSimulationOutput(updatedSnapshots, result, incidents, injuredRiderRounds, rivalryEvents, hadBoilingClash, fanBonus, hadWeatherGambleUpset || weatherCell.hasSeenCrossoverSwing())
     }
 
     private fun nextWeather(w: WeatherCondition, rng: Random): WeatherCondition = when (w) {

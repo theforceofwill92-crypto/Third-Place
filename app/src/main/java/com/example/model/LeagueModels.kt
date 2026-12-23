@@ -259,6 +259,7 @@ data class LiveCarTelemetry(
     val fastestLap: Boolean = false,
     val positionsGained: Int = 0,
     val recentLaps: List<LapTelemetryPoint> = emptyList(),
+    val wrongTireGamble: Boolean = false, val rivalDuelActive: Boolean = false,
 )
 
 data class RaceLogEntry(
@@ -278,6 +279,7 @@ data class RaceSnapshot(
     val standings: List<LiveCarTelemetry>,
     val latestEvents: List<RaceLogEntry>,
     val pendingIncident: IncidentTicket? = null,
+    val radar: WeatherRadarState = WeatherRadarState(),
 )
 
 data class DriverRaceResult(

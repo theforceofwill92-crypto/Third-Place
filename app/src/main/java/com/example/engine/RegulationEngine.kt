@@ -419,7 +419,7 @@ object RegulationEngine {
             body = "${proposal.title} — ${proposal.effectSummary}.",
             highlightColor = if (enact) "CYAN" else "RED",
         )
-        return state.copy(
+        val updatedState = state.copy(
             settings = settings,
             regulations = updatedRegs,
             fanInterest = (state.fanInterest + fanShift).coerceIn(35, 100),
@@ -428,5 +428,8 @@ object RegulationEngine {
             commissionerReputation = (state.commissionerReputation + if (enact) 2 else -1).coerceIn(10, 100),
             lastSavedTimestamp = System.currentTimeMillis(),
         )
+        val topTeamVotes = computeTeamVotes(state, proposal.effectType).take(3)
+        val topTeamsLost = topTeamVotes.count { it.votedFor != enact } >= 2
+        return BreakawayEngine.registerRulebookVoteOutcome(updatedState, topTeamsLost)
     }
 }

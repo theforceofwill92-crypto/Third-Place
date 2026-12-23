@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,6 +69,7 @@ import com.example.ui.theme.Slate900
 import com.example.ui.theme.Slate950
 import com.example.ui.theme.TelemetryCyan
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SetupModal(
     canDismiss: Boolean,
@@ -218,7 +221,19 @@ fun SetupModal(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(era.tagline, style = MaterialTheme.typography.bodySmall, color = Slate400)
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val capLabel = when (val ov = era.costCapLimitOverride) {
+                                    999.0 -> "NO CAP"
+                                    null -> "STD CAP"
+                                    else -> "$${ov.toInt()}M CAP"
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    StatusBadge(label = capLabel, accentColor = if (era == StartingEra.TURBO_80S) ApexRed else CautionAmber)
+                                    StatusBadge(label = "DNF ${era.mechanicalFailureMultiplier}x", accentColor = ApexRed)
+                                    StatusBadge(label = "TEST: ${era.testingFreedomLabel}", accentColor = TelemetryCyan)
+                                    StatusBadge(label = "TV $${era.tvRevenueBaseM.toInt()}M", accentColor = SectorGreen)
                                     StatusBadge(label = "FAN ${TelemetryFormat.signedInt(era.fanModifier)}", accentColor = SectorGreen)
                                     StatusBadge(label = "OEM ${TelemetryFormat.signedInt(era.oemModifier)}", accentColor = TelemetryCyan)
                                     StatusBadge(label = "AUTH ${TelemetryFormat.signedInt(era.stewardAuthorityModifier)}", accentColor = FastestPurple)

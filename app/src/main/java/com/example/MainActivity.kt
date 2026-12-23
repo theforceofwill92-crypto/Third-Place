@@ -72,12 +72,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.audio.TelemetryAudio
 import com.example.data.CrisisLibrary
 import com.example.ui.components.PaddockMenuSheet
 import com.example.ui.components.TopTelemetryBar
 import com.example.ui.navigation.ScreenRouter
+import com.example.ui.screens.BreakawayWarRoomDialog
 import com.example.ui.screens.CommissionerDebugDrawer
 import com.example.ui.screens.CrisisModal
+import com.example.ui.screens.PressConferenceModal
+import com.example.ui.screens.SeasonRecapModal
 import com.example.ui.screens.SetupModal
 import com.example.ui.theme.ApexPitwallTheme
 import com.example.ui.theme.ApexRed
@@ -95,6 +99,7 @@ import com.example.viewmodel.PitwallTab
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TelemetryAudio.init(applicationContext)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -133,6 +138,7 @@ private val railNavDestinations = listOf(
 @Composable
 fun ApexPitwallApp(viewModel: LeagueViewModel = viewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val audioMuted by TelemetryAudio.isMuted.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(uiState.statusBannerMessage) {
@@ -178,6 +184,14 @@ fun ApexPitwallApp(viewModel: LeagueViewModel = viewModel()) {
         )
     }
 
+    if (uiState.showSeasonRecapModal && uiState.league.seasonComplete) {
+        SeasonRecapModal(
+            league = uiState.league,
+            onCompleteCeremony = viewModel::completeSeasonCeremony,
+            onDismiss = viewModel::dismissSeasonRecapModal,
+        )
+    }
+
     if (uiState.showDebugDrawer) {
         CommissionerDebugDrawer(
             onDismiss = { viewModel.setDebugDrawerOpen(false) },
@@ -194,6 +208,23 @@ fun ApexPitwallApp(viewModel: LeagueViewModel = viewModel()) {
             activeTab = uiState.selectedTab,
             onSelectTab = viewModel::selectTab,
             onDismiss = { viewModel.setPaddockMenuOpen(false) },
+        )
+    }
+
+    if (uiState.showBreakawayWarRoom) {
+        BreakawayWarRoomDialog(
+            league = uiState.league,
+            onPerformAction = viewModel::performBreakawayAction,
+            onDismiss = { viewModel.setBreakawayWarRoomOpen(false) },
+        )
+    }
+
+    val pendingPressConf = uiState.league.commercial.pendingPressConference
+    if (uiState.showPressConferenceModal && pendingPressConf != null) {
+        PressConferenceModal(
+            session = pendingPressConf,
+            onSelectOption = viewModel::answerPressConference,
+            onDismiss = viewModel::dismissPressConference,
         )
     }
 
@@ -303,6 +334,9 @@ fun ApexPitwallApp(viewModel: LeagueViewModel = viewModel()) {
                         league = uiState.league,
                         onOpenPaddockMenu = { viewModel.setPaddockMenuOpen(true) },
                         onOpenDebugDrawer = { viewModel.setDebugDrawerOpen(true) },
+                        audioMuted = audioMuted,
+                        onToggleAudioMute = TelemetryAudio::toggleMute,
+                        onOpenBreakawayWarRoom = { viewModel.setBreakawayWarRoomOpen(true) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Crossfade(

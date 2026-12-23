@@ -14,6 +14,7 @@ import com.example.model.TireCompound
 import com.example.model.Track
 import com.example.model.TrackFlag
 import com.example.model.WeatherCondition
+import com.example.model.WeatherRadarState
 import kotlin.math.max
 import kotlin.random.Random
 
@@ -22,6 +23,10 @@ data class FullRaceSimulationOutput(
     val result: com.example.model.RaceResult,
     val generatedIncidents: List<IncidentTicket>,
     val injuredRiderRounds: Map<String, Int> = emptyMap(),
+    val rivalryEvents: List<RivalryEscalationEvent> = emptyList(),
+    val hadBoilingClash: Boolean = false,
+    val rivalryFanBonusPct: Int = 0,
+    val hadWeatherGambleUpset: Boolean = false,
 )
 
 internal data class SimCar(
@@ -103,6 +108,8 @@ internal object RaceSimulationHelpers {
         bestLapOverall: SimCar?,
         events: List<RaceLogEntry>,
         pendingIncident: IncidentTicket? = null,
+        radar: WeatherRadarState = WeatherRadarState(),
+        duelingRivalIds: Set<String> = emptySet(),
     ): RaceSnapshot {
         val currentLeader = sortedCars.firstOrNull()
         val telemetryList = sortedCars.mapIndexed { idx, car ->
@@ -136,6 +143,8 @@ internal object RaceSimulationHelpers {
                 fastestLap = bestLapOverall?.driver?.id == car.driver.id,
                 positionsGained = car.startPos - (idx + 1),
                 recentLaps = car.recentLaps.toList(),
+                wrongTireGamble = car.status == "RUN" && WeatherCellSimulator.isWrongCompoundForWetness(radar.trackWetness, car.compound),
+                rivalDuelActive = car.status == "RUN" && car.driver.id in duelingRivalIds,
             )
         }
         return RaceSnapshot(
@@ -146,6 +155,7 @@ internal object RaceSimulationHelpers {
             standings = telemetryList,
             latestEvents = events.takeLast(14).reversed(),
             pendingIncident = pendingIncident,
+            radar = radar,
         )
     }
 

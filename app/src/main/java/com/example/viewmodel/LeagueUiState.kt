@@ -58,4 +58,7 @@ data class LeagueUiState(
     val showRichCrisisModal: Boolean = false,
     val showDebugDrawer: Boolean = false,
     val showPaddockMenu: Boolean = false,
+    val showSeasonRecapModal: Boolean = false,
+    val showBreakawayWarRoom: Boolean = false,
+    val showPressConferenceModal: Boolean = false,
 )

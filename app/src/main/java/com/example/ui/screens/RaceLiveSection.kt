@@ -43,10 +43,14 @@ import com.example.model.RaceLogEntry
 import com.example.model.TrackFlag
 import com.example.ui.components.CircuitMapCanvas
 import com.example.ui.components.InlineTireSparkline
+import com.example.ui.components.RaceControlLogRow
 import com.example.ui.components.RaceDirectorBar
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.TelemetryCard
+import com.example.ui.components.TimingDuelBadge
+import com.example.ui.components.TimingGamblePill
 import com.example.ui.components.TireCompoundPill
+import com.example.ui.components.WeatherRadarWidget
 import com.example.ui.components.parseTeamColor
 import com.example.ui.theme.ApexRed
 import com.example.ui.theme.CautionAmber
@@ -187,6 +191,8 @@ internal fun LazyListScope.liveRaceRunningSection(
                     )
                 }
                 Spacer(modifier = Modifier.height(10.dp))
+                WeatherRadarWidget(radar = snap.radar)
+                Spacer(modifier = Modifier.height(10.dp))
                 RaceDirectorBar(
                     currentFlag = snap.trackFlag,
                     onDeployFlag = onDeployFlag,
@@ -258,7 +264,7 @@ internal fun LazyListScope.liveRaceRunningSection(
         }
     }
     items(snap.latestEvents.take(8), key = { it.id }) { event ->
-        RaceControlLogCard(entry = event, modifier = Modifier.padding(horizontal = 16.dp))
+        RaceControlLogRow(entry = event, modifier = Modifier.padding(horizontal = 16.dp))
     }
 }
 
@@ -310,6 +316,8 @@ private fun LiveTimingRow(
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = if (isOut) Slate400 else PureWhite,
                     )
+                    if (car.rivalDuelActive && !isOut) TimingDuelBadge()
+                    if (car.wrongTireGamble && !isOut) TimingGamblePill()
                     if (car.fastestLap && !isOut) {
                         Box(
                             modifier = Modifier
@@ -385,58 +393,5 @@ private fun LiveTimingRow(
             maxLines = 1,
             modifier = Modifier.width(60.dp),
         )
-    }
-}
-
-@Composable
-private fun RaceControlLogCard(entry: RaceLogEntry, modifier: Modifier = Modifier) {
-    val accent = when (entry.accentType) {
-        "DANGER" -> ApexRed
-        "WARN" -> CautionAmber
-        "GREEN" -> SectorGreen
-        "PURPLE" -> FastestPurple
-        "CYAN" -> TelemetryCyan
-        else -> Slate400
-    }
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = Slate900,
-        border = BorderStroke(1.dp, Slate800),
-    ) {
-        Row(
-            modifier = Modifier.padding(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(accent.copy(alpha = 0.16f))
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-            ) {
-                Text(
-                    text = "L${entry.lap}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = accent,
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = entry.headline,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = PureWhite,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = entry.detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Slate400,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 }

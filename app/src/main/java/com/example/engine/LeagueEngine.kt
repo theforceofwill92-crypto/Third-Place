@@ -127,7 +127,7 @@ object LeagueEngine {
             state.copy(drivers = updatedDrivers),
             injuredRiderRounds,
         )
-        return state.copy(
+        val postRaceState = state.copy(
             currentRoundIndex = nextIdx,
             seasonComplete = seasonDone,
             fanInterest = newFan,
@@ -141,6 +141,7 @@ object LeagueEngine {
             newsFeed = (medicalNews + listOf(headlineNews) + state.newsFeed).take(30),
             lastSavedTimestamp = System.currentTimeMillis(),
         )
+        return BreakawayEngine.evaluatePostRoundEscalation(postRaceState)
     }
 
     fun applyStewardRuling(
@@ -265,7 +266,7 @@ object LeagueEngine {
             else -> 1
         }
 
-        return state.copy(
+        val ruledState = state.copy(
             drivers = drivers,
             teams = teams,
             completedRaces = completedRaces,
@@ -274,6 +275,7 @@ object LeagueEngine {
             commissionerReputation = (state.commissionerReputation + repDelta).coerceIn(10, 100),
             lastSavedTimestamp = System.currentTimeMillis(),
         )
+        return RivalryEngine.escalateFromStewardRuling(ruledState, ticket, ruling)
     }
 
     fun resolveRegulation(

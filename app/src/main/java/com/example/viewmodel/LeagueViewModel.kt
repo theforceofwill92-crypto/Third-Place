@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.CustomStarterSeries
 import com.example.data.SeriesFactory
 import com.example.data.StarterDatabase
+import com.example.engine.BreakawayEngine
 import com.example.engine.CommissionerDebugEngine
 import com.example.engine.CostCapSanction
 import com.example.engine.ExpansionAndSprintEngine
@@ -16,14 +17,19 @@ import com.example.engine.LeagueGovernanceEngine
 import com.example.engine.MediaAndSillySeasonEngine
 import com.example.engine.MotoGpEngine
 import com.example.engine.NextSeasonRuleTemplate
+import com.example.engine.PressConferenceEngine
 import com.example.engine.RaceDirectorEngine
 import com.example.engine.RaceSimulationEngine
 import com.example.engine.RegulationEngine
+import com.example.engine.RetiringLegendCandidate
+import com.example.engine.SeasonRecapEngine
+import com.example.model.BreakawayAction
 import com.example.model.CommissionerArchetype
 import com.example.model.ConcessionTier
 import com.example.model.Discipline
 import com.example.model.LeagueSettings
 import com.example.model.LeagueState
+import com.example.model.PressConferenceOption
 import com.example.model.RookieProspect
 import com.example.model.SeriesPreset
 import com.example.model.SprintConfig
@@ -120,7 +126,7 @@ class LeagueViewModel(application: Application) : AndroidViewModel(application) 
         if (sprintLeague !== current) _uiState.update { it.copy(league = sprintLeague) }
         val featPts = sprintLeague.commercial.sprintConfig.takeIf { it.ratifiedForSeason }?.featurePointsSystem
         val activeDrivers = MotoGpEngine.buildActiveGridWithSubstitutes(sprintLeague)
-        val output = RaceSimulationEngine.simulateFullRace(sprintLeague.season, roundNumber, track, sprintLeague.teams, activeDrivers, quali, sprintLeague.settings, remainingActive == 1, featurePointsOverride = featPts)
+        val output = RaceSimulationEngine.simulateFullRace(sprintLeague.season, roundNumber, track, sprintLeague.teams, activeDrivers, quali, sprintLeague.settings, remainingActive == 1, featurePointsOverride = featPts, rivalries = sprintLeague.commercial.rivalries)
         activeSimOutput = output; liveIncidentRulings.clear()
         if (instantFinish) { finalizeSimulation(track, output); return }
         val initialPhase = LiveRacePhase.Running(track, roundNumber, output.snapshots, 0, false, 1)
@@ -226,23 +232,15 @@ class LeagueViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun finalizeSimulation(track: Track, output: FullRaceSimulationOutput) {
-        val preState = _uiState.value.league
-        val preRep = preState.commissionerReputation
-        var committed = LeagueEngine.commitRaceResult(preState, output.result, output.generatedIncidents, output.injuredRiderRounds)
-        if (liveIncidentRulings.isNotEmpty()) {
-            liveIncidentRulings.forEach { (incId, ruling) -> committed = LeagueEngine.applyStewardRuling(committed, incId, ruling) }
-            committed = committed.copy(commissionerReputation = preRep)
-        }
-        liveIncidentRulings.clear()
-        committed = FeederSimulator.simulateWeekendSupportRaces(committed)
-        committed = MediaAndSillySeasonEngine.processBetweenRoundSillySeason(committed)
-        val (withCrisis, rolled) = MediaAndSillySeasonEngine.triggerBetweenRoundCrisisIfRolled(committed)
+        val post = RacePostProcessHelper.finalize(_uiState.value.league, output, liveIncidentRulings)
+        liveIncidentRulings.clear(); activeSimOutput = null
         val finishedPhase = LiveRacePhase.Finished(track, output.result, output.snapshots.lastOrNull(), output.generatedIncidents.size)
-        activeSimOutput = null
-        val msg = if (rolled != null) "Checkered flag! Breaking Crisis: ${rolled.title}" else "Checkered flag! Official classification saved for ${track.name}."
-        persistAndEmit(withCrisis, livePhase = finishedPhase, message = msg)
-        if (rolled != null) _uiState.update { it.copy(showRichCrisisModal = true) }
+        val msg = if (post.rolledCrisis != null) "Checkered flag! Breaking Crisis: ${post.rolledCrisis.title}" else "Checkered flag! Official classification saved for ${track.name}."
+        persistAndEmit(post.state, livePhase = finishedPhase, message = msg)
+        _uiState.update { it.copy(showSeasonRecapModal = post.state.seasonComplete, showPressConferenceModal = !post.state.seasonComplete && post.triggeredPressConference, showRichCrisisModal = !post.state.seasonComplete && !post.triggeredPressConference && post.rolledCrisis != null) }
     }
+    fun answerPressConference(option: PressConferenceOption, isLast: Boolean) { val n = PressConferenceEngine.applyAnswer(_uiState.value.league, option, isLast); if (isLast) _uiState.update { it.copy(showPressConferenceModal = false) }; persistAndEmit(n, message = "${option.stance.label} statement delivered.") }
+    fun dismissPressConference() { _uiState.update { it.copy(showPressConferenceModal = false) } }
 
     fun ruleOnIncident(incidentId: String, ruling: StewardRulingType) =
         persistAndEmit(LeagueEngine.applyStewardRuling(_uiState.value.league, incidentId, ruling), message = "Steward ruling applied: ${ruling.label}.")
@@ -282,6 +280,8 @@ class LeagueViewModel(application: Application) : AndroidViewModel(application) 
     fun openActiveRichCrisis() { if (_uiState.value.league.commercial.activeRichCrisisId != null) _uiState.update { it.copy(showRichCrisisModal = true) } }
     fun setDebugDrawerOpen(open: Boolean) { _uiState.update { it.copy(showDebugDrawer = open) } }
     fun setPaddockMenuOpen(open: Boolean) { _uiState.update { it.copy(showPaddockMenu = open) } }
+    fun setBreakawayWarRoomOpen(open: Boolean) { _uiState.update { it.copy(showBreakawayWarRoom = open) } }
+    fun performBreakawayAction(action: BreakawayAction) { val (n, m) = BreakawayEngine.performAction(_uiState.value.league, action); persistAndEmit(n, message = m) }
     fun switchSaveSlot(slotId: String) {
         playbackJob?.cancel(); activeSimOutput = null; liveIncidentRulings.clear()
         viewModelScope.launch {
@@ -367,11 +367,17 @@ class LeagueViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun advanceToNextSeason() {
-        val current = _uiState.value.league
-        if (!current.seasonComplete) return
+        if (!_uiState.value.league.seasonComplete) return
+        _uiState.update { it.copy(showSeasonRecapModal = true) }
+    }
+
+    fun dismissSeasonRecapModal() { _uiState.update { it.copy(showSeasonRecapModal = false) } }
+
+    fun completeSeasonCeremony(inductedIds: Set<String>, candidates: List<RetiringLegendCandidate>) {
         playbackJob?.cancel()
-        val next = LeagueEngine.advanceToNextSeason(current)
-        persistAndEmit(next, livePhase = LiveRacePhase.Idle, message = "Welcome to the ${next.season} ${next.settings.leagueName}!")
+        val next = SeasonRecapEngine.finalizeSeasonWithCeremony(_uiState.value.league, inductedIds, candidates)
+        _uiState.update { it.copy(showSeasonRecapModal = false) }
+        persistAndEmit(next, livePhase = LiveRacePhase.Idle, message = "Season archived! Welcome to ${next.season} ${next.settings.leagueName}.")
     }
 
     fun exportSaveJson(): String = repository.exportToJson(_uiState.value.league)
