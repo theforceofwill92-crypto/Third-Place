@@ -38,6 +38,8 @@ object RaceSimulationEngine {
         seed: Long = System.currentTimeMillis() + roundNumber * 97L,
         featurePointsOverride: List<Int>? = null,
         rivalries: List<Rivalry> = emptyList(),
+        codedTeamOrdersBanned: Boolean = false,
+        allowTeamOrderControversy: Boolean = true,
     ): FullRaceSimulationOutput {
         val rng = Random(seed)
         val teamMap = teams.associateBy { it.id }
@@ -59,6 +61,11 @@ object RaceSimulationEngine {
         val rivalryEvents = mutableListOf<RivalryEscalationEvent>()
         var hadBoilingClash = false
         var hadWeatherGambleUpset = false
+        val teamOrderTriggered = mutableSetOf<String>()
+        val teamOrderMorale = mutableMapOf<String, Int>()
+        val teamOrderLogs = mutableListOf<String>()
+        var teamOrderControversy: com.example.model.TeamOrderControversy? = null
+        var hadTeamOrderDefiance = false
 
         val isWetStart = weather == WeatherCondition.RAIN || weather == WeatherCondition.STORM || weather == WeatherCondition.DAMP
         val baseStops = if (settings.mandatoryTwoStop && !isWetStart) 2 else if (track.tireWearFactor * settings.tireWearMultiplier > 1.15) 2 else 1
@@ -177,7 +184,8 @@ object RaceSimulationEngine {
                     }
                 }
                 val reliabilityRisk = (100 - car.team.reliability) / 100.0
-                val crashRisk = (car.driver.aggression / 100.0) * (if (weather.gripMultiplier < 0.9) 1.7 else 1.0)
+                val hotheadCrashMult = if (DriverEcosystem.hasTrait(car.driver, com.example.model.DriverTrait.HOTHEAD)) 1.25 else 1.0
+                val crashRisk = (car.driver.aggression / 100.0) * (if (weather.gripMultiplier < 0.9) 1.7 else 1.0) * hotheadCrashMult
                 val dnfProb = (0.0011 + reliabilityRisk * 0.0065 + crashRisk * 0.0022) * settings.mechanicalFailureRate * discMod.dnfMultiplier
                 if (lap > 1 && rng.nextDouble() < dnfProb && cars.count { it.status == "RUN" } > (if (isMotoGp) 6 else 10)) {
                     car.status = "DNF"
@@ -252,7 +260,8 @@ object RaceSimulationEngine {
                     car.bestLap = finalLapTime
                 }
                 car.lapsCompleted = lap
-                val wearRate = baseWearRate(car.compound) * track.tireWearFactor * settings.tireWearMultiplier * (1.08 - (car.driver.tireMgmt - 70) * 0.004)
+                val tireTraitMult = if (DriverEcosystem.hasTrait(car.driver, com.example.model.DriverTrait.TIRE_WHISPERER)) 0.82 else 1.0
+                val wearRate = baseWearRate(car.compound) * track.tireWearFactor * settings.tireWearMultiplier * (1.08 - (car.driver.tireMgmt - 70) * 0.004) * tireTraitMult
                 car.tireLife = max(8.0, car.tireLife - wearRate * (if (trackFlag == TrackFlag.SC) 0.45 else 1.0))
                 car.recentLaps.add(LapTelemetryPoint(lapNumber = lap, tireLifePct = car.tireLife.toInt().coerceIn(0, 100), lapTimeSeconds = finalLapTime))
                 if (car.recentLaps.size > 10) car.recentLaps.removeAt(0)
@@ -302,6 +311,14 @@ object RaceSimulationEngine {
             if (rivOutcome.hadBoilingClash) hadBoilingClash = true
             rivalryEvents.addAll(rivOutcome.newEscalations)
             lapNewEvents.addAll(rivOutcome.lapEvents)
+            val toOutcome = TeamOrderRaceStep.evaluateLateRaceTeamOrders(
+                lap, totalLaps, roundNumber, track.name, trackFlag, sortedCars, codedTeamOrdersBanned,
+                teamOrderTriggered, allowTeamOrderControversy && teamOrderControversy == null, rng,
+            )
+            if (toOutcome.hadDefianceFanBoost) hadTeamOrderDefiance = true
+            toOutcome.moraleDeltas.forEach { (id, d) -> teamOrderMorale[id] = (teamOrderMorale[id] ?: 0) + d }
+            if (toOutcome.newControversy != null) teamOrderControversy = toOutcome.newControversy
+            teamOrderLogs.addAll(toOutcome.logSummaries); lapNewEvents.addAll(toOutcome.lapEvents)
             events.addAll(lapNewEvents.take(2))
             snapshots.add(RaceSimulationHelpers.buildSnapshot(lap, totalLaps, weather, trackFlag, track, sortedCars, bestLapOverall, events, lapLiveIncident, radarState, rivOutcome.duelingDriverIds))
 
@@ -342,8 +359,8 @@ object RaceSimulationEngine {
             snapshots.dropLast(1) + snapshots.last().copy(latestEvents = events.takeLast(14).reversed())
         } else snapshots
 
-        val fanBonus = if (hadBoilingClash) rng.nextInt(2, 6) else if (rivalryEvents.isNotEmpty()) 1 else 0
-        return FullRaceSimulationOutput(updatedSnapshots, result, incidents, injuredRiderRounds, rivalryEvents, hadBoilingClash, fanBonus, hadWeatherGambleUpset || weatherCell.hasSeenCrossoverSwing())
+        val fanBonus = (if (hadBoilingClash) rng.nextInt(2, 6) else if (rivalryEvents.isNotEmpty()) 1 else 0) + if (hadTeamOrderDefiance) 2 else 0
+        return FullRaceSimulationOutput(updatedSnapshots, result, incidents, injuredRiderRounds, rivalryEvents, hadBoilingClash, fanBonus, hadWeatherGambleUpset || weatherCell.hasSeenCrossoverSwing(), teamOrderMorale, teamOrderControversy, teamOrderLogs, hadTeamOrderDefiance)
     }
 
     private fun nextWeather(w: WeatherCondition, rng: Random): WeatherCondition = when (w) {
@@ -382,8 +399,14 @@ object RaceSimulationEngine {
         val rawCar = RegulationEngine.effectiveCarScore(car.team, track, settings)
         val aeroBanAdj = if (settings.rideHeightBanActive) rawCar + (88.0 - rawCar) * 0.22 else rawCar
         val carRating = if (settings.bopEnabled) aeroBanAdj + (avgCarRating - aeroBanAdj) * 0.45 else aeroBanAdj
-        val driverRating = car.driver.pace * 0.42 + car.driver.racecraft * 0.25 + car.driver.consistency * 0.18 +
-            (if (weather.gripMultiplier < 0.94) car.driver.wetSkill else car.driver.tireMgmt) * 0.15
+        val traits = DriverEcosystem.resolveTraits(car.driver)
+        val isWet = weather.gripMultiplier < 0.94
+        val isClutch = lap >= (track.laps * 0.90).toInt()
+        val paceBoost = (if (isWet && com.example.model.DriverTrait.RAIN_MASTER in traits) 4.0 else 0.0) +
+            (if (isClutch && com.example.model.DriverTrait.CLUTCH_FINISHER in traits) 4.0 else 0.0)
+        val effCons = (car.driver.consistency - if (com.example.model.DriverTrait.QUALIFYING_SPECIALIST in traits) 1 else 0).coerceAtLeast(60)
+        val driverRating = (car.driver.pace + paceBoost) * 0.42 + car.driver.racecraft * 0.25 + effCons * 0.18 +
+            (if (isWet) car.driver.wetSkill else car.driver.tireMgmt) * 0.15
         val compoundOffset = when (car.compound) {
             TireCompound.SOFT -> -0.65; TireCompound.MEDIUM -> -0.15; TireCompound.HARD -> 0.35; TireCompound.INTER -> 0.45; TireCompound.WET -> 1.15
         }

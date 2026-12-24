@@ -15,6 +15,7 @@ enum class PitwallTab(val label: String) {
     ACADEMY("Academy"),
     MEDIA("Media"),
     EXPANSION("Expansion"),
+    ANALYTICS("Analytics"),
     OFFICE("Office"),
     SAVE("Archive"),
 }
@@ -61,4 +62,6 @@ data class LeagueUiState(
     val showSeasonRecapModal: Boolean = false,
     val showBreakawayWarRoom: Boolean = false,
     val showPressConferenceModal: Boolean = false,
+    val showPreSeasonTestingModal: Boolean = false,
+    val showTeamOrderControversyModal: Boolean = false,
 )

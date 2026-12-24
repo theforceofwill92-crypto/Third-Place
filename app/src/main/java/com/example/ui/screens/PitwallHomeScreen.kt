@@ -313,9 +313,8 @@ fun PitwallHomeScreen(
         }
 
         // Active Rivalries
-        if (league.commercial.rivalries.isNotEmpty()) {
-            item { RivalryHomeCard(league = league, modifier = Modifier.padding(horizontal = 16.dp)) }
-        }
+        if (league.commercial.rivalries.isNotEmpty()) { item { RivalryHomeCard(league = league, modifier = Modifier.padding(horizontal = 16.dp)) } }
+        if (league.commercial.development.upgradeHistory.isNotEmpty()) { item { PaddockUpgradeTickerCard(league = league, modifier = Modifier.padding(horizontal = 16.dp)) } }
 
         // Pending Stewards Alert CTA if any
         if (league.pendingIncidentCount > 0) {

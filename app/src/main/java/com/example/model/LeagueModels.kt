@@ -161,39 +161,21 @@ data class Team(
 }
 
 data class Driver(
-    val id: String,
-    val firstName: String,
-    val lastName: String,
-    val code: String,
-    val number: Int,
-    val nationality: String,
-    val age: Int,
-    val teamId: String?,
-    val pace: Int,
-    val racecraft: Int,
-    val consistency: Int,
-    val wetSkill: Int,
-    val tireMgmt: Int,
-    val aggression: Int,
-    val marketability: Int = 72,
-    val morale: Int = 80,
-    val salaryM: Double,
-    val contractYears: Int,
-    val careerWins: Int = 0,
-    val careerTitles: Int = 0,
-    val seasonPoints: Int = 0,
-    val seasonWins: Int = 0,
-    val seasonPodiums: Int = 0,
-    val seasonPoles: Int = 0,
-    val seasonDnfs: Int = 0,
-    val seasonFastestLaps: Int = 0,
-    val penaltyPoints: Int = 0,
-    val pendingGridDrop: Int = 0,
-    val injuryRoundsRemaining: Int = 0,
+    val id: String, val firstName: String, val lastName: String, val code: String, val number: Int,
+    val nationality: String, val age: Int, val teamId: String?,
+    val pace: Int, val racecraft: Int, val consistency: Int, val wetSkill: Int, val tireMgmt: Int, val aggression: Int,
+    val marketability: Int = 72, val morale: Int = 80, val salaryM: Double, val contractYears: Int,
+    val careerWins: Int = 0, val careerTitles: Int = 0,
+    val seasonPoints: Int = 0, val seasonWins: Int = 0, val seasonPodiums: Int = 0,
+    val seasonPoles: Int = 0, val seasonDnfs: Int = 0, val seasonFastestLaps: Int = 0,
+    val penaltyPoints: Int = 0, val pendingGridDrop: Int = 0, val injuryRoundsRemaining: Int = 0,
+    val traits: List<DriverTrait> = emptyList(),
+    val careerStarts: Int = 0,
+    val careerPodiums: Int = 0,
+    val isTeamNumberOne: Boolean = false,
 ) {
-    val fullName: String
-        get() = "$firstName $lastName"
-
+    val fullName: String get() = "$firstName $lastName"
+    val careerChampionships: Int get() = careerTitles
     val overall: Int
         get() = ((pace * 0.32) + (racecraft * 0.24) + (consistency * 0.20) + (wetSkill * 0.12) + (tireMgmt * 0.12)).toInt()
 }

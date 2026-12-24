@@ -187,7 +187,7 @@ fun SeasonRecapModal(
                                             StatusBadge(label = candidate.suggestedTier.label, accentColor = if (inducted) GoldMedal else Slate400)
                                         }
                                         Text(
-                                            text = "${candidate.driver.nationality} • Age ${candidate.driver.age} • ${candidate.teamName} • ${candidate.driver.careerTitles} Titles • ${candidate.driver.careerWins} Wins",
+                                            text = "${candidate.driver.nationality} • Age ${candidate.driver.age} • ${candidate.teamName} • ${com.example.engine.DriverEcosystem.estimatedCareerStarts(candidate.driver, league.completedRaces.size)} S • ${candidate.driver.careerChampionships} Titles • ${candidate.driver.careerWins} W • ${com.example.engine.DriverEcosystem.estimatedCareerPodiums(candidate.driver)} P",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = Slate300,
                                         )

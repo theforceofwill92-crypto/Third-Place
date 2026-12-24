@@ -89,6 +89,8 @@ fun ScrutineeringDeskScreen(
     onResolveRegulation: (String, Boolean) -> Unit,
     onRatifySprintConfig: (com.example.model.SprintConfig) -> Unit,
     onSetConcession: (String, ConcessionTier) -> Unit = { _, _ -> },
+    onToggleAtr: (Boolean) -> Unit = {},
+    onToggleEngineFreeze: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var sectionIndex by remember { mutableIntStateOf(0) } // 0=BoP, 1=Cost Cap, 2=Rulebook
@@ -120,14 +122,13 @@ fun ScrutineeringDeskScreen(
                 MetricTile(label = "Open Votes", value = "$openVotes", accentColor = CautionAmber, modifier = Modifier.weight(1f))
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                listOf("BoP Sliders", "Cost Cap Audit", "Rulebook Vote").forEachIndexed { idx, label ->
+                listOf("BoP Sliders", "Cost Cap", "Rulebook", "R&D / ATR").forEachIndexed { idx, label ->
                     val selected = sectionIndex == idx
                     Surface(
                         modifier = Modifier
-                            .weight(1f)
                             .height(48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { sectionIndex = idx }
@@ -136,7 +137,7 @@ fun ScrutineeringDeskScreen(
                         border = BorderStroke(1.dp, if (selected) TelemetryCyan else Slate800),
                         shape = RoundedCornerShape(10.dp),
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
@@ -237,11 +238,17 @@ fun ScrutineeringDeskScreen(
                 item { Spacer(modifier = Modifier.height(16.dp)) }
             }
 
-            else -> ScrutineeringRulebookSection(
+            2 -> ScrutineeringRulebookSection(
                 league = league,
                 onProposeRegulation = onProposeRegulation,
                 onResolveRegulation = onResolveRegulation,
                 onRatifySprintConfig = onRatifySprintConfig,
+            )
+
+            else -> DevelopmentAtrPanel(
+                league = league,
+                onToggleAtr = onToggleAtr,
+                onToggleEngineFreeze = onToggleEngineFreeze,
             )
         }
     }

@@ -40,19 +40,23 @@ internal object RivalryRaceStep {
             val rivalry = RivalryEngine.findRivalry(rivalries, ahead.driver.id, behind.driver.id)
             val isBoiling = rivalry?.isBoilingPoint == true
 
+            val hotheadPair = DriverEcosystem.hasTrait(ahead.driver, com.example.model.DriverTrait.HOTHEAD) ||
+                DriverEcosystem.hasTrait(behind.driver, com.example.model.DriverTrait.HOTHEAD)
+            val clashMult = if (hotheadPair) 1.25 else 1.0
+
             if (isBoiling && gap <= 1.2) {
                 duelingIds.add(ahead.driver.id)
                 duelingIds.add(behind.driver.id)
                 // Boost overtaking aggression between boiling-point rivals
-                if (trackFlag == TrackFlag.GREEN && rng.nextDouble() < 0.35) {
+                if (trackFlag == TrackFlag.GREEN && rng.nextDouble() < 0.35 * clashMult) {
                     behind.totalSeconds -= rng.nextDouble(0.18, 0.55)
                 }
-                // Double wheel-to-wheel collision probability
-                if (trackFlag == TrackFlag.GREEN && rng.nextDouble() < 0.042 && pairKey !in triggeredPairs) {
+                // Double wheel-to-wheel collision probability (+25% for Hothead)
+                if (trackFlag == TrackFlag.GREEN && rng.nextDouble() < 0.042 * clashMult && pairKey !in triggeredPairs) {
                     triggeredPairs.add(pairKey)
                     boilingClash = true
                     val origin = "Lap $lap Wheel-to-Wheel Clash"
-                    escalations.add(RivalryEscalationEvent(ahead.driver.id, behind.driver.id, 28, origin, isClash = true))
+                    escalations.add(RivalryEscalationEvent(ahead.driver.id, behind.driver.id, (28 * clashMult).toInt(), origin, isClash = true))
                     ahead.totalSeconds += 2.2
                     behind.totalSeconds += 2.8
                     logs.add(
@@ -74,7 +78,7 @@ internal object RivalryRaceStep {
                 battleStreaks[pairKey] = count
                 if (count >= 5 && pairKey !in triggeredPairs) {
                     triggeredPairs.add(pairKey)
-                    val delta = rng.nextInt(20, 31)
+                    val delta = (rng.nextInt(20, 31) * clashMult).toInt()
                     val origin = "Lap $lap 5-Lap Nose-to-Tail Duel"
                     escalations.add(RivalryEscalationEvent(ahead.driver.id, behind.driver.id, delta, origin, isClash = isBoiling))
                     if (isBoiling) boilingClash = true

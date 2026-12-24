@@ -122,6 +122,11 @@ data class CommercialState(
     val breakaway: BreakawayState = BreakawayState(),
     val rivalries: List<Rivalry> = emptyList(),
     val pendingPressConference: PressConferenceSession? = null,
+    val roundSnapshots: List<RoundSnapshot> = emptyList(),
+    val isPreSeasonTestingComplete: Boolean = false,
+    val pendingInnovations: List<TechInnovation> = emptyList(),
+    val development: DevelopmentState = DevelopmentState(),
+    val driverEcosystem: DriverEcosystemState = DriverEcosystemState(),
 )
 
 enum class HallOfFameTier(val label: String) {

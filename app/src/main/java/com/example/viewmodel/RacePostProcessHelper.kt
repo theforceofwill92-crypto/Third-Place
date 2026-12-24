@@ -35,6 +35,15 @@ internal object RacePostProcessHelper {
             output.hadBoilingClash,
             output.rivalryFanBonusPct,
         )
+        committed = com.example.engine.DriverEcosystem.applyPostRaceTeamOrders(
+            committed,
+            output.teamOrderMoraleDeltas,
+            output.teamOrderControversy,
+            output.teamOrderLogs,
+            output.hadTeamOrderDefiance,
+        )
+        committed = com.example.engine.DriverEcosystem.ensureRosterEcosystem(committed)
+        committed = com.example.engine.DevelopmentEngine.processBetweenRoundUpgrades(committed)
         committed = FeederSimulator.simulateWeekendSupportRaces(committed)
         committed = MediaAndSillySeasonEngine.processBetweenRoundSillySeason(committed)
         val (withCrisis, rolled) = MediaAndSillySeasonEngine.triggerBetweenRoundCrisisIfRolled(committed)
@@ -45,9 +54,17 @@ internal object RacePostProcessHelper {
             output.hadBoilingClash,
             output.hadWeatherGambleUpset,
         )
-        val finalState = if (pressConf != null) {
-            withCrisis.copy(commercial = withCrisis.commercial.copy(pendingPressConference = pressConf))
-        } else withCrisis
+        val snap = com.example.engine.AnalyticsEngine.captureRoundSnapshot(
+            withCrisis,
+            output.result.roundNumber,
+            output.result.trackName,
+        )
+        val finalState = withCrisis.copy(
+            commercial = withCrisis.commercial.copy(
+                pendingPressConference = pressConf ?: withCrisis.commercial.pendingPressConference,
+                roundSnapshots = withCrisis.commercial.roundSnapshots + snap,
+            ),
+        )
         return PostProcessResult(finalState, rolled, pressConf != null)
     }
 }

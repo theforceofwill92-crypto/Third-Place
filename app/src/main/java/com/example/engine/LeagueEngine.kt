@@ -66,6 +66,8 @@ object LeagueEngine {
                     seasonPoints = d.seasonPoints + r.pointsAwarded,
                     seasonWins = d.seasonWins + won,
                     careerWins = d.careerWins + won,
+                    careerStarts = d.careerStarts + 1,
+                    careerPodiums = d.careerPodiums + pod,
                     seasonPodiums = d.seasonPodiums + pod,
                     seasonPoles = d.seasonPoles + pole,
                     seasonDnfs = d.seasonDnfs + dnf,
@@ -230,6 +232,7 @@ object LeagueEngine {
                             seasonPoints = max(0, d.seasonPoints + ptDiff),
                             seasonWins = max(0, d.seasonWins + winDiff),
                             careerWins = max(0, d.careerWins + winDiff),
+                            careerPodiums = max(0, d.careerPodiums + podDiff),
                             seasonPodiums = max(0, d.seasonPodiums + podDiff),
                         )
                     }

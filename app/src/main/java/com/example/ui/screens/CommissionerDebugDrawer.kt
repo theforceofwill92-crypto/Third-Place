@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Thunderstorm
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -65,6 +66,7 @@ fun CommissionerDebugDrawer(
     onInjectTreasury: () -> Unit,
     onForceWetWeather: () -> Unit,
     onSkipToFinale: () -> Unit,
+    onOpenPreSeasonTesting: () -> Unit,
     onTriggerCrisis: (String) -> Unit,
 ) {
     Dialog(
@@ -135,6 +137,13 @@ fun CommissionerDebugDrawer(
                             accent = CautionAmber,
                             testTag = "debug_skip_finale_btn",
                             onClick = { onSkipToFinale(); onDismiss() },
+                        )
+                        DebugActionButton(
+                            label = "Launch Pre-Season Testing",
+                            icon = Icons.Filled.Speed,
+                            accent = TelemetryCyan,
+                            testTag = "debug_preseason_testing_btn",
+                            onClick = { onOpenPreSeasonTesting(); onDismiss() },
                         )
                     }
 

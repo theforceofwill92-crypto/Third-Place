@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -106,6 +107,16 @@ fun PaddockMenuSheet(
                 badge = if (league.commercial.expansionSlotsOpen > 0) "${league.commercial.expansionSlotsOpen} OPEN" else null,
                 selected = activeTab == PitwallTab.EXPANSION,
                 onClick = { onSelectTab(PitwallTab.EXPANSION); onDismiss() },
+            )
+            MenuRow(
+                tab = PitwallTab.ANALYTICS,
+                title = "Global Telemetry & Analytics",
+                subtitle = "Title fight curves, cost-cap ROI matrix & all-time leaderboards",
+                icon = Icons.Filled.ShowChart,
+                accent = TelemetryCyan,
+                badge = if (league.commercial.roundSnapshots.isNotEmpty()) "${league.commercial.roundSnapshots.size} RDS" else null,
+                selected = activeTab == PitwallTab.ANALYTICS,
+                onClick = { onSelectTab(PitwallTab.ANALYTICS); onDismiss() },
             )
             MenuRow(
                 tab = PitwallTab.OFFICE,

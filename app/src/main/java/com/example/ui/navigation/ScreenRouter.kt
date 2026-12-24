@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.SectionHeader
+import com.example.ui.screens.AnalyticsHubScreen
 import com.example.ui.screens.CalendarMediaHubScreen
 import com.example.ui.screens.CommissionerOfficeScreen
 import com.example.ui.screens.ExpansionHub
@@ -102,6 +103,9 @@ fun ScreenRouter(
                     onSignBroadcastDeal = viewModel::signBroadcastDeal,
                     onSignTitleSponsor = viewModel::signTitleSponsor,
                     onPromoteRookie = viewModel::promoteRookie,
+                    onAcceptContractOffer = viewModel::acceptContractOffer,
+                    onFastTrackBuyout = viewModel::fastTrackAcademyBuyout,
+                    onOpenTeamOrderControversy = viewModel::openTeamOrderControversy,
                 )
             }
         }
@@ -115,6 +119,8 @@ fun ScreenRouter(
             onCreateCustomTrack = viewModel::createCustomTrack,
         )
 
+        PitwallTab.ANALYTICS -> AnalyticsHubScreen(league = uiState.league)
+
         PitwallTab.OFFICE -> CommissionerOfficeScreen(
             league = uiState.league,
             onRuleIncident = viewModel::ruleOnIncident,
@@ -126,6 +132,8 @@ fun ScreenRouter(
             onIssueCostCapSanction = viewModel::issueCostCapSanction,
             onRatifySprintConfig = viewModel::ratifySprintConfig,
             onSetConcession = viewModel::setTeamConcessionTier,
+            onToggleAtr = viewModel::toggleAtrHandicap,
+            onToggleEngineFreeze = viewModel::toggleEngineFreeze,
             onOpenAcademy = { viewModel.selectTab(PitwallTab.ACADEMY) },
             onOpenMediaHub = { viewModel.selectTab(PitwallTab.MEDIA) },
             onOpenExpansion = { viewModel.selectTab(PitwallTab.EXPANSION) },

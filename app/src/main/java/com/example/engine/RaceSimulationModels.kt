@@ -27,6 +27,10 @@ data class FullRaceSimulationOutput(
     val hadBoilingClash: Boolean = false,
     val rivalryFanBonusPct: Int = 0,
     val hadWeatherGambleUpset: Boolean = false,
+    val teamOrderMoraleDeltas: Map<String, Int> = emptyMap(),
+    val teamOrderControversy: com.example.model.TeamOrderControversy? = null,
+    val teamOrderLogs: List<String> = emptyList(),
+    val hadTeamOrderDefiance: Boolean = false,
 )
 
 internal data class SimCar(

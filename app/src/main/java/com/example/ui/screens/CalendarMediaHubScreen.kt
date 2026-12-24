@@ -80,6 +80,9 @@ fun CalendarMediaHubScreen(
     onSignBroadcastDeal: (String) -> Unit,
     onSignTitleSponsor: (String) -> Unit,
     onPromoteRookie: (RookieProspect, String) -> Unit,
+    onAcceptContractOffer: (String) -> Unit,
+    onFastTrackBuyout: (String, String) -> Unit,
+    onOpenTeamOrderControversy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var hubTab by remember { mutableIntStateOf(0) } // 0=Calendar & Bids, 1=Broadcast, 2=Silly Season
@@ -132,6 +135,9 @@ fun CalendarMediaHubScreen(
             else -> SillySeasonTab(
                 league = league,
                 onPromoteRookie = onPromoteRookie,
+                onAcceptContractOffer = onAcceptContractOffer,
+                onFastTrackBuyout = onFastTrackBuyout,
+                onOpenTeamOrderControversy = onOpenTeamOrderControversy,
             )
         }
     }

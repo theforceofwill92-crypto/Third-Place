@@ -79,6 +79,8 @@ fun CommissionerOfficeScreen(
     onIssueCostCapSanction: (String, CostCapSanction) -> Unit,
     onRatifySprintConfig: (com.example.model.SprintConfig) -> Unit,
     onSetConcession: (String, com.example.model.ConcessionTier) -> Unit = { _, _ -> },
+    onToggleAtr: (Boolean) -> Unit = {},
+    onToggleEngineFreeze: (Boolean) -> Unit = {},
     onOpenAcademy: () -> Unit,
     onOpenMediaHub: () -> Unit,
     onOpenExpansion: () -> Unit,
@@ -318,6 +320,8 @@ fun CommissionerOfficeScreen(
                 onResolveRegulation = onResolveRegulation,
                 onRatifySprintConfig = onRatifySprintConfig,
                 onSetConcession = onSetConcession,
+                onToggleAtr = onToggleAtr,
+                onToggleEngineFreeze = onToggleEngineFreeze,
             )
 
             else -> RulesTabContent(

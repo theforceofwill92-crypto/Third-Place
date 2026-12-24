@@ -24,12 +24,12 @@ object QualifyingEngine {
         val rawTimes = activeDrivers.map { driver ->
             val team = teamMap[driver.teamId]!!
             val carScore = RegulationEngine.effectiveCarScore(team, track)
-            val driverScore = driver.pace * 0.65 + driver.consistency * 0.20 +
-                if (track.primaryWeather == WeatherCondition.RAIN || track.primaryWeather == WeatherCondition.STORM || track.primaryWeather == WeatherCondition.DAMP) {
-                    driver.wetSkill * 0.15
-                } else {
-                    driver.racecraft * 0.15
-                }
+            val isWetQuali = track.primaryWeather == WeatherCondition.RAIN || track.primaryWeather == WeatherCondition.STORM || track.primaryWeather == WeatherCondition.DAMP
+            val traits = DriverEcosystem.resolveTraits(driver)
+            val qualiTraitBoost = (if (com.example.model.DriverTrait.QUALIFYING_SPECIALIST in traits) 3.0 else 0.0) +
+                (if (isWetQuali && com.example.model.DriverTrait.RAIN_MASTER in traits) 4.0 else 0.0)
+            val driverScore = (driver.pace + qualiTraitBoost) * 0.65 + driver.consistency * 0.20 +
+                if (isWetQuali) driver.wetSkill * 0.15 else driver.racecraft * 0.15
             val trackEvolutionBias = track.overtakeDifficulty * 0.35
             val perfDelta = ((94.0 - carScore) * (0.135 + track.overtakeDifficulty * 0.03)) +
                 ((94.0 - driverScore) * (0.085 + trackEvolutionBias * 0.04))

@@ -166,9 +166,10 @@ object SeasonProgressionEngine {
             seasonHistory = listOf(archiveEntry) + state.seasonHistory,
             commercial = state.commercial.copy(
                 historicMilestones = (newMilestones + state.commercial.historicMilestones).take(24),
+                roundSnapshots = emptyList(),
             ),
             lastSavedTimestamp = System.currentTimeMillis(),
         )
-        return FeederSimulator.processOffSeasonFeederRollover(rolledOver)
+        return PreSeasonTestingEngine.resetForNewSeason(FeederSimulator.processOffSeasonFeederRollover(rolledOver))
     }
 }
