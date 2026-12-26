@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Warning
@@ -55,6 +56,7 @@ fun TopTelemetryBar(
     audioMuted: Boolean = false,
     onToggleAudioMute: () -> Unit = {},
     onOpenBreakawayWarRoom: () -> Unit = {},
+    onOpenFieldManual: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val roundLabel = if (league.seasonComplete) {
@@ -102,6 +104,17 @@ fun TopTelemetryBar(
                         imageVector = if (audioMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = if (audioMuted) "Unmute telemetry audio" else "Mute telemetry audio",
                         tint = if (audioMuted) Slate400 else TelemetryCyan,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(
+                    onClick = onOpenFieldManual,
+                    modifier = Modifier.testTag("field_manual_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                        contentDescription = "Open Commissioner Field Manual",
+                        tint = TelemetryCyan,
                         modifier = Modifier.size(20.dp),
                     )
                 }

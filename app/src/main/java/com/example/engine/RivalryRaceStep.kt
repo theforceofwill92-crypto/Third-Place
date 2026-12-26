@@ -24,6 +24,7 @@ internal object RivalryRaceStep {
         battleStreaks: MutableMap<String, Int>,
         triggeredPairs: MutableSet<String>,
         rng: Random,
+        isCrownJewel: Boolean = false,
     ): RivalryLapOutcome {
         val duelingIds = mutableSetOf<String>()
         val logs = mutableListOf<RaceLogEntry>()
@@ -55,8 +56,9 @@ internal object RivalryRaceStep {
                 if (trackFlag == TrackFlag.GREEN && rng.nextDouble() < 0.042 * clashMult && pairKey !in triggeredPairs) {
                     triggeredPairs.add(pairKey)
                     boilingClash = true
-                    val origin = "Lap $lap Wheel-to-Wheel Clash"
-                    escalations.add(RivalryEscalationEvent(ahead.driver.id, behind.driver.id, (28 * clashMult).toInt(), origin, isClash = true))
+                    val origin = if (isCrownJewel) "Crown Jewel Lap $lap Clash" else "Lap $lap Wheel-to-Wheel Clash"
+                    val crownMult = if (isCrownJewel) 2.0 else 1.0
+                    escalations.add(RivalryEscalationEvent(ahead.driver.id, behind.driver.id, (28 * clashMult * crownMult).toInt(), origin, isClash = true))
                     ahead.totalSeconds += 2.2
                     behind.totalSeconds += 2.8
                     logs.add(

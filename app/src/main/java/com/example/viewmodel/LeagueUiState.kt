@@ -16,6 +16,7 @@ enum class PitwallTab(val label: String) {
     MEDIA("Media"),
     EXPANSION("Expansion"),
     ANALYTICS("Analytics"),
+    TREASURY("Treasury"),
     OFFICE("Office"),
     SAVE("Archive"),
 }
@@ -29,13 +30,41 @@ sealed interface LiveRacePhase {
         val snapshots: List<RaceSnapshot>,
         val currentIndex: Int,
         val isPaused: Boolean,
-        val speedMultiplier: Int, // 1, 3, or 6
+        val speedMultiplier: Int, // 1, 4, or 10
         val activeLiveIncident: IncidentTicket? = null,
         val resolvedIncidentIds: Set<String> = emptySet(),
+        val autoStewardEnabled: Boolean = false,
+        val pauseReason: String? = null,
+        val handledAlertKeys: Set<String> = emptySet(),
     ) : LiveRacePhase {
         val currentSnapshot: RaceSnapshot
             get() = snapshots[currentIndex.coerceIn(0, snapshots.lastIndex)]
     }
+
+    data class RallyRunning(
+        val track: Track,
+        val weekend: com.example.model.RallyWeekendState,
+    ) : LiveRacePhase
+
+    data class EnduranceRunning(
+        val track: Track,
+        val weekend: com.example.model.EnduranceWeekendState,
+    ) : LiveRacePhase
+
+    data class StockCarRunning(
+        val track: Track,
+        val weekend: com.example.model.StockCarWeekendState,
+    ) : LiveRacePhase
+
+    data class MotoGpRunning(
+        val track: Track,
+        val weekend: com.example.model.MotoGpWeekendState,
+    ) : LiveRacePhase
+
+    data class FormulaRunning(
+        val track: Track,
+        val weekend: com.example.model.FormulaWeekendState,
+    ) : LiveRacePhase
 
     data class Finished(
         val track: Track,
@@ -64,4 +93,6 @@ data class LeagueUiState(
     val showPressConferenceModal: Boolean = false,
     val showPreSeasonTestingModal: Boolean = false,
     val showTeamOrderControversyModal: Boolean = false,
+    val showFieldManualModal: Boolean = false,
+    val showSaveManagerModal: Boolean = false,
 )

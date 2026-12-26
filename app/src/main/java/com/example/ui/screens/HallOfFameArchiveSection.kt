@@ -27,9 +27,26 @@ import com.example.ui.theme.Slate300
 import com.example.ui.theme.Slate400
 
 @Composable
-internal fun HallOfFameArchiveSection(inductees: List<HallOfFameInductee>) {
-    if (inductees.isEmpty()) return
+internal fun HallOfFameArchiveSection(
+    inductees: List<HallOfFameInductee>,
+    crownJewelWinners: List<com.example.model.CrownJewelWinnerEntry> = emptyList(),
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (crownJewelWinners.isNotEmpty()) {
+            SectionHeader(eyebrow = "Marquee Honor Roll", title = "Crown Jewel Winners (${crownJewelWinners.size})")
+            crownJewelWinners.take(8).forEach { w ->
+                TelemetryCard(borderColor = GoldMedal.copy(alpha = 0.55f)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("${w.trackName} • S${w.season}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = PureWhite)
+                            Text("${w.driverName} (${w.teamShortName}) • Prestige ${w.prestigeRating}", style = MaterialTheme.typography.labelSmall, color = GoldMedal)
+                        }
+                        StatusBadge(label = "CROWN JEWEL", accentColor = GoldMedal)
+                    }
+                }
+            }
+        }
+        if (inductees.isEmpty()) return@Column
         SectionHeader(eyebrow = "Immortalized Legends", title = "Hall of Fame (${inductees.size})")
         inductees.forEach { legend ->
             TelemetryCard(borderColor = GoldMedal.copy(alpha = 0.5f)) {

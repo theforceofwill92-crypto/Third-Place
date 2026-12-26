@@ -202,6 +202,8 @@ data class Track(
     val layoutPoints: List<TrackPoint>,
     val isCancelled: Boolean = false,
     val contractYears: Int = 2,
+    val isCrownJewel: Boolean = false,
+    val prestigeRating: Int = 70,
 ) {
     val overtakingDifficultyScore: Int
         get() = (overtakeDifficulty * 100).toInt().coerceIn(1, 100)
@@ -370,6 +372,7 @@ data class LeagueSettings(
     val specPartsActive: Boolean = false,
     val rainTireOverhaulActive: Boolean = false,
     val rideHeightBanActive: Boolean = false,
+    val finaleFormat: FinaleFormat = FinaleFormat.STANDARD_POINTS,
 ) {
     val safetyCarSensitivity: Int
         get() = ((safetyCarFrequency / 2.0) * 100.0).toInt().coerceIn(1, 100)

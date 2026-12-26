@@ -91,6 +91,7 @@ fun ScrutineeringDeskScreen(
     onSetConcession: (String, ConcessionTier) -> Unit = { _, _ -> },
     onToggleAtr: (Boolean) -> Unit = {},
     onToggleEngineFreeze: (Boolean) -> Unit = {},
+    onSetFinaleFormat: (com.example.model.FinaleFormat) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var sectionIndex by remember { mutableIntStateOf(0) } // 0=BoP, 1=Cost Cap, 2=Rulebook
@@ -243,6 +244,7 @@ fun ScrutineeringDeskScreen(
                 onProposeRegulation = onProposeRegulation,
                 onResolveRegulation = onResolveRegulation,
                 onRatifySprintConfig = onRatifySprintConfig,
+                onSetFinaleFormat = onSetFinaleFormat,
             )
 
             else -> DevelopmentAtrPanel(

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -125,8 +127,24 @@ fun SaveSlotsSection(
                             if (slot.isOccupied) {
                                 val dateText = SimpleDateFormat("MMM d HH:mm", Locale.US).format(Date(slot.lastSavedTimestamp))
                                 val kb = String.format(Locale.US, "%.1f KB", slot.sizeBytes / 1024.0)
+                                val appColor = when {
+                                    slot.commissionerApprovalPct >= 70 -> SectorGreen
+                                    slot.commissionerApprovalPct >= 50 -> CautionAmber
+                                    else -> ApexRed
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    StatusBadge(label = slot.discipline.shortLabel, accentColor = TelemetryCyan)
+                                    StatusBadge(label = slot.eraBadge, accentColor = CautionAmber)
+                                    StatusBadge(label = "APP ${slot.commissionerApprovalPct}%", accentColor = appColor)
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "${slot.discipline.shortLabel} • S${slot.season} RD ${slot.completedRounds}/${slot.totalRounds} • $kb • $dateText",
+                                    text = "S${slot.season} RD ${slot.completedRounds}/${slot.totalRounds} • $kb • $dateText",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Slate400,
                                 )

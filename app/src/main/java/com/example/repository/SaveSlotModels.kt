@@ -17,4 +17,7 @@ data class SaveSlotMeta(
     val totalRounds: Int = 0,
     val sizeBytes: Long = 0L,
     val lastSavedTimestamp: Long = 0L,
+    val eraBadge: String = "MOD",
+    val eraLabel: String = "Modern Cost Cap",
+    val commissionerApprovalPct: Int = 80,
 )

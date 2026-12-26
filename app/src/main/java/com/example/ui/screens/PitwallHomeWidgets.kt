@@ -141,11 +141,10 @@ internal fun NextGrandPrixCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "ROUND ${league.completedRaces.size + 1} OF ${league.totalActiveRounds}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ApexRed,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(text = "ROUND ${league.completedRaces.size + 1} OF ${league.totalActiveRounds}", style = MaterialTheme.typography.labelSmall, color = ApexRed)
+                    if (com.example.engine.CrownJewelEngine.isCrownJewelTrack(nextTrack)) StatusBadge(label = "CROWN JEWEL", accentColor = GoldMedal)
+                }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = nextTrack.name,

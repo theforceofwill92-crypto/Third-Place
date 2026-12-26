@@ -65,6 +65,7 @@ fun AnalyticsHubScreen(
                                     text = tab.label,
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(

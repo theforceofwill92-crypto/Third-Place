@@ -127,6 +127,8 @@ data class CommercialState(
     val pendingInnovations: List<TechInnovation> = emptyList(),
     val development: DevelopmentState = DevelopmentState(),
     val driverEcosystem: DriverEcosystemState = DriverEcosystemState(),
+    val treasury: TreasuryEconomyState = TreasuryEconomyState(),
+    val crownJewelWinners: List<CrownJewelWinnerEntry> = emptyList(),
 )
 
 enum class HallOfFameTier(val label: String) {

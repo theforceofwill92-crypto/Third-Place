@@ -43,6 +43,12 @@ internal object RacePostProcessHelper {
             output.hadTeamOrderDefiance,
         )
         committed = com.example.engine.DriverEcosystem.ensureRosterEcosystem(committed)
+        val racedTrack = preState.calendar.find { it.id == output.result.trackId }
+        if (racedTrack != null) {
+            val isCj = com.example.engine.CrownJewelEngine.isCrownJewelTrack(racedTrack)
+            committed = com.example.engine.CrownJewelEngine.recordCrownJewelWinnerIfApplicable(committed, racedTrack, output.result)
+            committed = com.example.engine.TreasuryEconomyEngine.recordPostRaceCashflow(committed, racedTrack, output.result.roundNumber, isCj)
+        }
         committed = com.example.engine.DevelopmentEngine.processBetweenRoundUpgrades(committed)
         committed = FeederSimulator.simulateWeekendSupportRaces(committed)
         committed = MediaAndSillySeasonEngine.processBetweenRoundSillySeason(committed)

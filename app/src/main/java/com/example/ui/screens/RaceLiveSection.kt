@@ -4,9 +4,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,6 +80,7 @@ internal fun LazyListScope.liveRaceRunningSection(
     onDeployFlag: (TrackFlag) -> Unit,
     hapticsEnabled: Boolean,
     onToggleHaptics: () -> Unit,
+    onToggleAutoSteward: () -> Unit,
     onSelectCar: (LiveCarTelemetry) -> Unit,
 ) {
     val snap = livePhase.currentSnapshot
@@ -142,14 +146,15 @@ internal fun LazyListScope.liveRaceRunningSection(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    listOf(1, 3, 6).forEach { speed ->
+                    listOf(1 to "1x", 4 to "4x", 10 to "10x").forEach { (speed, label) ->
                         FilterChip(
                             selected = livePhase.speedMultiplier == speed,
                             onClick = { onSetSpeed(speed) },
-                            label = { Text("${speed}x", style = MaterialTheme.typography.labelSmall) },
+                            label = { Text(label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = TelemetryCyan.copy(alpha = 0.2f),
                                 selectedLabelColor = TelemetryCyan,
@@ -157,17 +162,51 @@ internal fun LazyListScope.liveRaceRunningSection(
                             modifier = Modifier.testTag("race_speed_${speed}x"),
                         )
                     }
-                    Spacer(modifier = Modifier.weight(1f))
-                    val stewardPaused = livePhase.activeLiveIncident != null
-                    Text(
-                        text = when {
-                            stewardPaused -> "PAUSED • STEWARDS"
-                            livePhase.isPaused -> "PAUSED"
-                            else -> "TELEMETRY LIVE"
+                    FilterChip(
+                        selected = false,
+                        onClick = onSkipToFlag,
+                        label = { Text("Instant Flag", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = ApexRed.copy(alpha = 0.14f),
+                            labelColor = ApexRed,
+                        ),
+                        modifier = Modifier.testTag("race_speed_instant"),
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilterChip(
+                        selected = livePhase.autoStewardEnabled,
+                        onClick = onToggleAutoSteward,
+                        label = {
+                            Text(
+                                text = if (livePhase.autoStewardEnabled) "Auto-Steward ON" else "Auto-Steward OFF",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            )
                         },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = SectorGreen.copy(alpha = 0.2f),
+                            selectedLabelColor = SectorGreen,
+                        ),
+                        modifier = Modifier.testTag("auto_steward_toggle"),
+                    )
+                    val stewardPaused = livePhase.activeLiveIncident != null
+                    val pauseLabel = when {
+                        stewardPaused -> "PAUSED • STEWARDS"
+                        livePhase.isPaused && livePhase.pauseReason == "RED FLAG" -> "PAUSED • RED FLAG"
+                        livePhase.isPaused && livePhase.pauseReason == "RAIN ALERT" -> "PAUSED • RAIN ALERT"
+                        livePhase.isPaused -> "PAUSED"
+                        else -> "TELEMETRY LIVE"
+                    }
+                    Text(
+                        text = pauseLabel,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = when {
-                            stewardPaused -> ApexRed
+                            stewardPaused || livePhase.pauseReason == "RED FLAG" -> ApexRed
                             livePhase.isPaused -> CautionAmber
                             else -> SectorGreen
                         },
@@ -236,23 +275,21 @@ internal fun LazyListScope.liveRaceRunningSection(
 
     item {
         TelemetryCard(modifier = Modifier.padding(horizontal = 16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                Text("P", style = MaterialTheme.typography.labelSmall, color = Slate400, modifier = Modifier.width(22.dp))
-                Text("DRIVER", style = MaterialTheme.typography.labelSmall, color = Slate400, modifier = Modifier.weight(1f))
-                Text("TIRE", style = MaterialTheme.typography.labelSmall, color = Slate400, modifier = Modifier.width(58.dp))
-                Text(
-                    text = if (showInterval) "INT / GAP" else "GAP / INT",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TelemetryCyan,
-                    modifier = Modifier.width(68.dp),
-                )
-                Text("LAST", style = MaterialTheme.typography.labelSmall, color = Slate400, modifier = Modifier.width(60.dp))
-            }
-            HorizontalDivider(color = Slate800)
-            snap.standings.forEachIndexed { idx, car ->
-                LiveTimingRow(car = car, showIntervalPrimary = showInterval, onClick = { onSelectCar(car) })
-                if (idx < snap.standings.lastIndex) {
-                    HorizontalDivider(color = Slate800.copy(alpha = 0.7f))
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val needScroll = maxWidth < 332.dp
+                Column(modifier = if (needScroll) Modifier.horizontalScroll(rememberScrollState()).width(340.dp) else Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                        Text("P", style = MaterialTheme.typography.labelSmall, color = Slate400, modifier = Modifier.width(22.dp))
+                        Text("DRIVER", style = MaterialTheme.typography.labelSmall, color = Slate400, modifier = Modifier.weight(1f))
+                        Text("TIRE", style = MaterialTheme.typography.labelSmall, color = Slate400, modifier = Modifier.width(58.dp))
+                        Text(if (showInterval) "INT / GAP" else "GAP / INT", style = MaterialTheme.typography.labelSmall, color = TelemetryCyan, modifier = Modifier.width(68.dp), maxLines = 1)
+                        Text("LAST", style = MaterialTheme.typography.labelSmall, color = Slate400, modifier = Modifier.width(60.dp), maxLines = 1)
+                    }
+                    HorizontalDivider(color = Slate800)
+                    snap.standings.forEachIndexed { idx, car ->
+                        LiveTimingRow(car = car, showIntervalPrimary = showInterval, onClick = { onSelectCar(car) })
+                        if (idx < snap.standings.lastIndex) HorizontalDivider(color = Slate800.copy(alpha = 0.7f))
+                    }
                 }
             }
         }

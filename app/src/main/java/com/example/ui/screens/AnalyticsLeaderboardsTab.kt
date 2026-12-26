@@ -109,7 +109,14 @@ fun AnalyticsLeaderboardsTab(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(row.name, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = PureWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                text = row.name,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = PureWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
                             if (row.isHallOfFame) StatusBadge(label = "HOF", accentColor = CautionAmber)
                         }
                         Text(row.teamLabel, style = MaterialTheme.typography.labelSmall, color = Slate400, maxLines = 1, overflow = TextOverflow.Ellipsis)

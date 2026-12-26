@@ -70,43 +70,51 @@ class LeagueViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun runQualifying() {
-        val current = _uiState.value.league
-        val track = current.nextTrack ?: return
+        val current = _uiState.value.league; val track = current.nextTrack ?: return
+        if (current.discipline == Discipline.FORMULA) {
+            val wk = FormulaRaceEngine.createWeekend(current, track, current.activeRoundNumber, startInQuali = true)
+            val updated = current.copy(pendingQualifying = wk.knockoutQualifying.finalGrid, lastSavedTimestamp = System.currentTimeMillis())
+            persistAndEmit(updated, livePhase = LiveRacePhase.FormulaRunning(track, wk), message = "Q1/Q2/Q3 complete — Pole: ${wk.cars.firstOrNull()?.driverCode ?: "TBD"}.")
+            return
+        }
         val quali = RaceSimulationEngine.simulateQualifying(track, current.teams, current.drivers)
         val updated = current.copy(pendingQualifying = quali, lastSavedTimestamp = System.currentTimeMillis())
-        persistAndEmit(
-            updated,
-            livePhase = LiveRacePhase.QualifyingReady,
-            message = "Qualifying locked for ${track.name}. Pole: ${updated.drivers.find { it.id == quali.firstOrNull()?.driverId }?.code ?: "TBD"}.",
-        )
+        persistAndEmit(updated, livePhase = LiveRacePhase.QualifyingReady, message = "Qualifying locked for ${track.name}. Pole: ${updated.drivers.find { it.id == quali.firstOrNull()?.driverId }?.code ?: "TBD"}.")
     }
 
     fun startLiveRace(instantFinish: Boolean = false) {
-        val current = _uiState.value.league
-        val track = current.nextTrack ?: return
+        val current = _uiState.value.league; val track = current.nextTrack ?: return
         val roundNumber = current.activeRoundNumber
-        val quali = current.pendingQualifying.ifEmpty {
-            RaceSimulationEngine.simulateQualifying(track, current.teams, current.drivers)
-        }
+        val quali = current.pendingQualifying.ifEmpty { RaceSimulationEngine.simulateQualifying(track, current.teams, current.drivers) }
         val remainingActive = current.calendar.drop(current.currentRoundIndex).count { !it.isCancelled }
-        val sprintLeague = if (ExpansionAndSprintEngine.isSprintWeekend(current, roundNumber)) {
-            ExpansionAndSprintEngine.simulateSprintRace(current, track, quali)
-        } else current
-        if (sprintLeague !== current) _uiState.update { it.copy(league = sprintLeague) }
-        val featPts = sprintLeague.commercial.sprintConfig.takeIf { it.ratifiedForSeason }?.featurePointsSystem
-        val activeDrivers = MotoGpEngine.buildActiveGridWithSubstitutes(sprintLeague)
-        val output = RaceSimulationEngine.simulateFullRace(sprintLeague.season, roundNumber, track, sprintLeague.teams, activeDrivers, quali, sprintLeague.settings, remainingActive == 1, featurePointsOverride = featPts, rivalries = sprintLeague.commercial.rivalries, codedTeamOrdersBanned = sprintLeague.commercial.driverEcosystem.codedTeamOrdersBanned, allowTeamOrderControversy = sprintLeague.commercial.driverEcosystem.pendingTeamOrderControversy == null)
-        activeSimOutput = output; liveIncidentRulings.clear()
-        if (instantFinish) { finalizeSimulation(track, output); return }
-        val initialPhase = LiveRacePhase.Running(track, roundNumber, output.snapshots, 0, false, 1)
-        _uiState.update { it.copy(selectedTab = PitwallTab.RACE, liveRacePhase = initialPhase) }
-        launchPlaybackLoop()
+        val (phase, instantOut) = SpecialFormatHelper.tryStartDisciplineRace(current, track, roundNumber, quali, remainingActive, instantFinish)
+        if (instantOut != null) { finalizeSimulation(track, instantOut); return }
+        if (phase != null) { _uiState.update { it.copy(selectedTab = PitwallTab.RACE, liveRacePhase = phase) }; return }
     }
+    fun runNextRallyStage(action: RallyControlAction? = null) { val p = _uiState.value.liveRacePhase as? LiveRacePhase.RallyRunning ?: return; val l = _uiState.value.league; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = RallySimulationEngine.simulateNextStage(p.weekend, p.track, l.teams, l.drivers, l.settings, action)), statusBannerMessage = action?.let { a -> "Rally Control: ${a.label}" } ?: it.statusBannerMessage) } }
+    fun applyRallyServicePark(plans: Map<String, RallyServiceRepairPlan>) { val p = _uiState.value.liveRacePhase as? LiveRacePhase.RallyRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = RallySimulationEngine.applyServicePark(p.weekend, plans)), statusBannerMessage = "Service Park complete — cleared for next loop!") } }
+    fun finishRallyInstant() { val p = _uiState.value.liveRacePhase as? LiveRacePhase.RallyRunning ?: return; finalizeSimulation(p.track, SpecialFormatHelper.finishRallyInstant(p, _uiState.value.league)) }
+    fun advanceEnduranceTick(minutes: Int) { val p = _uiState.value.liveRacePhase as? LiveRacePhase.EnduranceRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = EnduranceSimulationEngine.advanceTick(p.weekend, p.track, it.league.settings, stepMinutes = minutes))) } }
+    fun deployEnduranceFlag(flag: EnduranceControlFlag) { val p = _uiState.value.liveRacePhase as? LiveRacePhase.EnduranceRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = EnduranceSimulationEngine.deployControlFlag(p.weekend, flag)), statusBannerMessage = "Endurance Control: ${flag.label}") } }
+    fun requestEnduranceService(teamId: String) { val p = _uiState.value.liveRacePhase as? LiveRacePhase.EnduranceRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = EnduranceSimulationEngine.requestEarlyServiceAndSwap(p.weekend, teamId)), statusBannerMessage = "Pit Box: early driver swap & service queued.") } }
+    fun finishEnduranceInstant() { val p = _uiState.value.liveRacePhase as? LiveRacePhase.EnduranceRunning ?: return; finalizeSimulation(p.track, SpecialFormatHelper.finishEnduranceInstant(p, _uiState.value.league)) }
+    fun advanceStockCar(laps: Int) { val p = _uiState.value.liveRacePhase as? LiveRacePhase.StockCarRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = StockCarSimulationEngine.advanceLaps(p.weekend, p.track, it.league, stepLaps = laps))) } }
+    fun deployStockCarFlag(flag: TrackFlag) { val p = _uiState.value.liveRacePhase as? LiveRacePhase.StockCarRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = StockCarSimulationEngine.deployControlFlag(p.weekend, flag, it.league.drivers)), statusBannerMessage = "Stock Car Control: ${flag.label}") } }
+    fun waveStockCarStageCaution() { val p = _uiState.value.liveRacePhase as? LiveRacePhase.StockCarRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = StockCarSimulationEngine.waveStageCautionAndFreePassCheck(p.weekend, it.league.drivers)), statusBannerMessage = "Stage Caution / Free Pass Check executed.") } }
+    fun executeStockCarRestart() { val p = _uiState.value.liveRacePhase as? LiveRacePhase.StockCarRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = StockCarSimulationEngine.executeChooseConeRestart(p.weekend, it.league.drivers)), statusBannerMessage = "Green Flag — Choose-Cone restart underway!") } }
+    fun finishStockCarInstant() { val p = _uiState.value.liveRacePhase as? LiveRacePhase.StockCarRunning ?: return; finalizeSimulation(p.track, SpecialFormatHelper.finishStockCarInstant(p, _uiState.value.league)) }
+    fun advanceMotoGp(laps: Int) { val p = _uiState.value.liveRacePhase as? LiveRacePhase.MotoGpRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = MotoGpRaceEngine.advanceLaps(p.weekend, p.track, it.league, stepLaps = laps))) } }
+    fun toggleMotoGpWhiteFlag() { val p = _uiState.value.liveRacePhase as? LiveRacePhase.MotoGpRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = MotoGpRaceEngine.toggleWhiteFlag(p.weekend))) } }
+    fun finishMotoGpInstant() { val p = _uiState.value.liveRacePhase as? LiveRacePhase.MotoGpRunning ?: return; finalizeSimulation(p.track, SpecialFormatHelper.finishMotoGpInstant(p, _uiState.value.league)) }
+    fun startFormulaFromQuali() { val p = _uiState.value.liveRacePhase as? LiveRacePhase.FormulaRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = FormulaRaceEngine.startRaceFromQualifying(p.weekend))) } }
+    fun advanceFormula(laps: Int) { val p = _uiState.value.liveRacePhase as? LiveRacePhase.FormulaRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = FormulaRaceEngine.advanceLaps(p.weekend, p.track, it.league, stepLaps = laps))) } }
+    fun deployFormulaFlag(flag: TrackFlag) { val p = _uiState.value.liveRacePhase as? LiveRacePhase.FormulaRunning ?: return; _uiState.update { it.copy(liveRacePhase = p.copy(weekend = FormulaRaceEngine.deployControlFlag(p.weekend, flag))) } }
+    fun finishFormulaInstant() { val p = _uiState.value.liveRacePhase as? LiveRacePhase.FormulaRunning ?: return; finalizeSimulation(p.track, SpecialFormatHelper.finishFormulaInstant(p, _uiState.value.league)) }
 
     fun togglePauseLiveRace() {
         val phase = _uiState.value.liveRacePhase
         if (phase !is LiveRacePhase.Running || phase.activeLiveIncident != null) return
-        val toggled = phase.copy(isPaused = !phase.isPaused)
+        val toggled = phase.copy(isPaused = !phase.isPaused, pauseReason = if (phase.isPaused) null else "MANUAL")
         _uiState.update { it.copy(liveRacePhase = toggled) }
         if (!toggled.isPaused) launchPlaybackLoop() else playbackJob?.cancel()
     }
@@ -127,6 +135,7 @@ class LeagueViewModel(application: Application) : AndroidViewModel(application) 
         val resumed = phase.copy(
             snapshots = updatedSnapshots,
             isPaused = false,
+            pauseReason = null,
             activeLiveIncident = null,
             resolvedIncidentIds = phase.resolvedIncidentIds + incidentId,
         )
@@ -135,9 +144,14 @@ class LeagueViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setLiveRaceSpeed(multiplier: Int) {
-        val phase = _uiState.value.liveRacePhase
-        if (phase !is LiveRacePhase.Running) return
-        _uiState.update { it.copy(liveRacePhase = phase.copy(speedMultiplier = multiplier.coerceIn(1, 6))) }
+        val phase = _uiState.value.liveRacePhase as? LiveRacePhase.Running ?: return
+        _uiState.update { it.copy(liveRacePhase = phase.copy(speedMultiplier = multiplier.coerceIn(1, 10))) }
+    }
+
+    fun toggleAutoSteward() {
+        val phase = _uiState.value.liveRacePhase as? LiveRacePhase.Running ?: return
+        val enabled = !phase.autoStewardEnabled
+        _uiState.update { it.copy(liveRacePhase = phase.copy(autoStewardEnabled = enabled), statusBannerMessage = if (enabled) "Auto-Steward ON — routine incidents & alerts auto-resolve." else "Auto-Steward OFF — pausing on Red Flag, Stewards & Rain.") }
     }
 
     fun deployLiveFlag(flag: TrackFlag) {
@@ -169,33 +183,23 @@ class LeagueViewModel(application: Application) : AndroidViewModel(application) 
             while (true) {
                 val phase = _uiState.value.liveRacePhase
                 if (phase !is LiveRacePhase.Running || phase.isPaused) break
-                val delayMs = when (phase.speedMultiplier) {
-                    6 -> 110L
-                    3 -> 240L
-                    else -> 620L
-                }
-                delay(delayMs)
+                delay(LiveRacePlaybackHelper.delayForSpeed(phase.speedMultiplier))
                 val latestPhase = _uiState.value.liveRacePhase
                 if (latestPhase !is LiveRacePhase.Running || latestPhase.isPaused) break
                 val nextIndex = latestPhase.currentIndex + 1
                 if (nextIndex >= latestPhase.snapshots.size) {
                     activeSimOutput?.let { finalizeSimulation(latestPhase.track, it) }
                     break
-                } else {
-                    val nextSnapshot = latestPhase.snapshots[nextIndex]
-                    val inc = nextSnapshot.pendingIncident
-                    if (inc != null && inc.id !in latestPhase.resolvedIncidentIds) {
-                        _uiState.update {
-                            it.copy(
-                                liveRacePhase = latestPhase.copy(currentIndex = nextIndex, isPaused = true, activeLiveIncident = inc),
-                                statusBannerMessage = "Stewards Review: ${inc.title} — Race paused",
-                            )
-                        }
-                        break
-                    } else {
-                        _uiState.update { it.copy(liveRacePhase = latestPhase.copy(currentIndex = nextIndex)) }
-                    }
                 }
+                val step = LiveRacePlaybackHelper.evaluateStep(_uiState.value.league, latestPhase, nextIndex, liveIncidentRulings)
+                _uiState.update {
+                    it.copy(
+                        league = step.updatedLeague ?: it.league,
+                        liveRacePhase = step.nextPhase,
+                        statusBannerMessage = step.bannerMessage ?: it.statusBannerMessage,
+                    )
+                }
+                if (step.shouldPause) break
             }
         }
     }
@@ -250,6 +254,8 @@ class LeagueViewModel(application: Application) : AndroidViewModel(application) 
     fun openActiveRichCrisis() { if (_uiState.value.league.commercial.activeRichCrisisId != null) _uiState.update { it.copy(showRichCrisisModal = true) } }
     fun setDebugDrawerOpen(open: Boolean) { _uiState.update { it.copy(showDebugDrawer = open) } }
     fun setPaddockMenuOpen(open: Boolean) { _uiState.update { it.copy(showPaddockMenu = open) } }
+    fun setFieldManualOpen(open: Boolean) { _uiState.update { it.copy(showFieldManualModal = open) } }
+    fun setSaveManagerOpen(open: Boolean) { _uiState.update { it.copy(showSaveManagerModal = open) } }
     fun setBreakawayWarRoomOpen(open: Boolean) { _uiState.update { it.copy(showBreakawayWarRoom = open) } }
     fun performBreakawayAction(action: BreakawayAction) { val (n, m) = BreakawayEngine.performAction(_uiState.value.league, action); persistAndEmit(n, message = m) }
     fun openPreSeasonTesting() { persistAndEmit(PreSeasonTestingEngine.ensureSeeded(_uiState.value.league)); _uiState.update { it.copy(showPreSeasonTestingModal = true) } }
@@ -298,6 +304,9 @@ class LeagueViewModel(application: Application) : AndroidViewModel(application) 
     fun openTeamOrderControversy() { if (_uiState.value.league.commercial.driverEcosystem.pendingTeamOrderControversy != null) _uiState.update { it.copy(showTeamOrderControversyModal = true) } }
     fun dismissTeamOrderControversy() { _uiState.update { it.copy(showTeamOrderControversyModal = false) } }
     fun resolveTeamOrderControversy(ban: Boolean) { val (n, m) = DriverEcosystem.resolveTeamOrderControversy(_uiState.value.league, ban); _uiState.update { it.copy(showTeamOrderControversyModal = false) }; persistAndEmit(n, message = m) }
+    fun setPrizeModel(model: PrizeDistributionModel) { val (n, m) = TreasuryEconomyEngine.setPrizeModel(_uiState.value.league, model); persistAndEmit(n, message = m) }
+    fun launchGrowthInitiative(initId: String) { val (n, m) = TreasuryEconomyEngine.launchInitiative(_uiState.value.league, initId); persistAndEmit(n, message = m) }
+    fun setFinaleFormat(format: FinaleFormat) { val (n, m) = CrownJewelEngine.applyFinaleFormatVote(_uiState.value.league, format); persistAndEmit(n, message = m) }
 
     fun resolveCrisis(enforceReform: Boolean) =
         persistAndEmit(LeagueEngine.resolveCrisis(_uiState.value.league, enforceReform), message = if (enforceReform) "Mandate enforced. Steward authority boosted." else "Commercial compromise reached. Fan draw boosted.")

@@ -43,7 +43,7 @@ object SeasonRecapEngine {
     fun buildRecap(state: LeagueState): SeasonRecapData {
         val sortedDrivers = LeagueEngine.getDriverStandings(state)
         val sortedTeams = LeagueEngine.getConstructorStandings(state)
-        val champDriver = sortedDrivers.first()
+        val champDriver = CrownJewelEngine.determineSeasonChampion(state, sortedDrivers)
         val champTeam = sortedTeams.first()
 
         val rookie = sortedDrivers

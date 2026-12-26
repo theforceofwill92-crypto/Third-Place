@@ -173,12 +173,14 @@ fun AnalyticsEfficiencyTab(
                         text = TelemetryFormat.moneyM(row.spendOrBudgetM),
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily, fontFeatureSettings = "tnum"),
                         color = Slate300,
+                        maxLines = 1,
                         modifier = Modifier.width(56.dp),
                     )
                     Text(
                         text = "${row.points}",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily, fontFeatureSettings = "tnum"),
                         color = PureWhite,
+                        maxLines = 1,
                         modifier = Modifier.width(40.dp),
                     )
                     Text(
@@ -190,6 +192,7 @@ fun AnalyticsEfficiencyTab(
                             row.quadrant == "Underperforming Burners" -> ApexRed
                             else -> TelemetryCyan
                         },
+                        maxLines = 1,
                         modifier = Modifier.width(58.dp),
                     )
                 }

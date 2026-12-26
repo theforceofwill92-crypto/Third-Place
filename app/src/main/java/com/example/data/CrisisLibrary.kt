@@ -214,20 +214,35 @@ object CrisisLibrary {
         ),
     )
 
+    val allScenariosWithExpansion: List<RichCrisisScenario>
+        get() = allScenarios + DisciplineCrisisExpansion.asRichScenarios
+
     fun findById(id: String?): RichCrisisScenario? =
-        if (id == null) null else allScenarios.find { it.id == id }
+        if (id == null) null else allScenariosWithExpansion.find { it.id == id }
 
     /**
-     * Rolls a random unresolved crisis with a 35% chance between race weekends.
+     * Rolls a random unresolved crisis between race weekends.
+     * Matching discipline-specific expansion crises receive a 60% selection weight.
      */
     fun rollBetweenRounds(
         resolvedIds: List<String>,
         seed: Long = System.currentTimeMillis(),
         chance: Double = 0.35,
+        discipline: com.example.model.Discipline? = null,
     ): RichCrisisScenario? {
         val rng = Random(seed)
         if (rng.nextDouble() > chance) return null
-        val available = allScenarios.filter { it.id !in resolvedIds }.ifEmpty { allScenarios }
-        return available.random(rng)
+        val disciplineEvents = if (discipline != null) {
+            DisciplineCrisisExpansion.forDiscipline(discipline).map { it.toRichCrisisScenario() }
+        } else {
+            emptyList()
+        }
+        val availableDiscipline = disciplineEvents.filter { it.id !in resolvedIds }
+        val availableCore = allScenarios.filter { it.id !in resolvedIds }.ifEmpty { allScenarios }
+        return if (disciplineEvents.isNotEmpty() && rng.nextDouble() < 0.60) {
+            (availableDiscipline.ifEmpty { disciplineEvents }).random(rng)
+        } else {
+            availableCore.random(rng)
+        }
     }
 }

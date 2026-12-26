@@ -75,12 +75,16 @@ internal fun ScrutineeringRulebookSection(
     onProposeRegulation: (NextSeasonRuleTemplate) -> Unit,
     onResolveRegulation: (String, Boolean) -> Unit,
     onRatifySprintConfig: (SprintConfig) -> Unit,
+    onSetFinaleFormat: (com.example.model.FinaleFormat) -> Unit = {},
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        item {
+            FinaleFormatGovernanceCard(league = league, onSetFinaleFormat = onSetFinaleFormat)
+        }
         item {
             SprintFormatEditorCard(league = league, onRatifySprintConfig = onRatifySprintConfig)
         }

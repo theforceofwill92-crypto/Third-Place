@@ -18,8 +18,8 @@ object SeasonProgressionEngine {
         val rng = Random(state.season * 1009L + 7L)
         val sortedDrivers = LeagueEngine.getDriverStandings(state)
         val sortedTeams = LeagueEngine.getConstructorStandings(state)
-        val champDriver = sortedDrivers.first()
-        val runnerUp = sortedDrivers.getOrNull(1)
+        val champDriver = CrownJewelEngine.determineSeasonChampion(state, sortedDrivers)
+        val runnerUp = sortedDrivers.firstOrNull { it.id != champDriver.id }
         val champTeam = sortedTeams.first()
         val mostWins = state.drivers.maxByOrNull { it.seasonWins } ?: champDriver
 
@@ -37,8 +37,10 @@ object SeasonProgressionEngine {
             closestMarginPoints = max(0, champDriver.seasonPoints - (runnerUp?.seasonPoints ?: 0)),
         )
 
+        val totalPoolM = (sortedTeams.size * 102.0).coerceAtLeast(600.0)
+        val prizeShares = TreasuryEconomyEngine.computePrizePoolShares(totalPoolM, sortedTeams.size, state.commercial.treasury.prizeModel)
         val updatedTeams = sortedTeams.mapIndexed { idx, team ->
-            val prizePoolM = 115.0 - idx * 4.5
+            val prizePoolM = prizeShares.getOrElse(idx) { 80.0 }
             val overCap = team.spendingM > state.settings.costCapM
             val capPenalty = if (overCap) -2 else 0
             val banPenalty = if (team.windTunnelBanPct >= 25) -3 else if (team.windTunnelBanPct > 0) -1 else 0
@@ -170,6 +172,7 @@ object SeasonProgressionEngine {
             ),
             lastSavedTimestamp = System.currentTimeMillis(),
         )
-        return PreSeasonTestingEngine.resetForNewSeason(FeederSimulator.processOffSeasonFeederRollover(rolledOver))
+        val withLedger = TreasuryEconomyEngine.recordSeasonEndLedger(rolledOver, totalPoolM, feederGrantM = 12.0)
+        return PreSeasonTestingEngine.resetForNewSeason(FeederSimulator.processOffSeasonFeederRollover(withLedger))
     }
 }

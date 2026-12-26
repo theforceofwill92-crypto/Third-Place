@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AddBusiness
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Flag
@@ -58,6 +59,7 @@ fun PaddockMenuSheet(
     league: LeagueState,
     activeTab: PitwallTab,
     onSelectTab: (PitwallTab) -> Unit,
+    onOpenSaveManager: () -> Unit = { onSelectTab(PitwallTab.SAVE) },
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -119,6 +121,16 @@ fun PaddockMenuSheet(
                 onClick = { onSelectTab(PitwallTab.ANALYTICS); onDismiss() },
             )
             MenuRow(
+                tab = PitwallTab.TREASURY,
+                title = "Treasury & Growth Hub",
+                subtitle = "Cash-flow ledger, prize pool models & regional fan markets",
+                icon = Icons.Filled.AccountBalance,
+                accent = SectorGreen,
+                badge = com.example.engine.TelemetryFormat.moneyM(league.commercial.cashReserveM),
+                selected = activeTab == PitwallTab.TREASURY,
+                onClick = { onSelectTab(PitwallTab.TREASURY); onDismiss() },
+            )
+            MenuRow(
                 tab = PitwallTab.OFFICE,
                 title = "Commissioner Office",
                 subtitle = "Steward verdicts, BoP scrutineering, cost cap & sporting rules",
@@ -146,7 +158,7 @@ fun PaddockMenuSheet(
                     onSelectTab(PitwallTab.RACE); onDismiss()
                 }
                 CompactMenuTile("Saves", Icons.Filled.Save, PitwallTab.SAVE, activeTab == PitwallTab.SAVE, Modifier.weight(1f)) {
-                    onSelectTab(PitwallTab.SAVE); onDismiss()
+                    onDismiss(); onOpenSaveManager()
                 }
             }
         }

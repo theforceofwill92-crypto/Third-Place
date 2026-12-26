@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AddBusiness
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Flag
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AddBusiness
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Flag
@@ -82,8 +84,10 @@ import com.example.ui.navigation.ScreenRouter
 import com.example.ui.screens.BreakawayWarRoomDialog
 import com.example.ui.screens.CommissionerDebugDrawer
 import com.example.ui.screens.CrisisModal
+import com.example.ui.screens.FieldManualModal
 import com.example.ui.screens.PreSeasonTestingModal
 import com.example.ui.screens.PressConferenceModal
+import com.example.ui.screens.SaveManagerModal
 import com.example.ui.screens.SeasonRecapModal
 import com.example.ui.screens.SetupModal
 import com.example.ui.screens.TeamOrderControversyModal
@@ -136,6 +140,7 @@ private val railNavDestinations = listOf(
     NavDestination(PitwallTab.MEDIA, Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
     NavDestination(PitwallTab.EXPANSION, Icons.Filled.AddBusiness, Icons.Outlined.AddBusiness),
     NavDestination(PitwallTab.ANALYTICS, Icons.Filled.ShowChart, Icons.Outlined.ShowChart),
+    NavDestination(PitwallTab.TREASURY, Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance),
     NavDestination(PitwallTab.OFFICE, Icons.Filled.Gavel, Icons.Outlined.Gavel),
     NavDestination(PitwallTab.SAVE, Icons.Filled.Save, Icons.Outlined.Save),
 )
@@ -213,7 +218,28 @@ fun ApexPitwallApp(viewModel: LeagueViewModel = viewModel()) {
             league = uiState.league,
             activeTab = uiState.selectedTab,
             onSelectTab = viewModel::selectTab,
+            onOpenSaveManager = { viewModel.setSaveManagerOpen(true) },
             onDismiss = { viewModel.setPaddockMenuOpen(false) },
+        )
+    }
+
+    if (uiState.showFieldManualModal) {
+        FieldManualModal(onDismiss = { viewModel.setFieldManualOpen(false) })
+    }
+
+    if (uiState.showSaveManagerModal) {
+        SaveManagerModal(
+            league = uiState.league,
+            saveSlots = uiState.saveSlots,
+            onSwitchSlot = viewModel::switchSaveSlot,
+            onSaveCurrentToSlot = viewModel::saveCurrentToSlot,
+            onStartNewInSlot = viewModel::startNewSeriesInSlot,
+            onDeleteSlot = viewModel::deleteSaveSlot,
+            onLoadCustomPreset = viewModel::loadCustomStarterSeries,
+            onExportJson = viewModel::exportSaveJson,
+            onImportJson = viewModel::importSaveJson,
+            onShowMessage = viewModel::showBanner,
+            onDismiss = { viewModel.setSaveManagerOpen(false) },
         )
     }
 
@@ -275,7 +301,7 @@ fun ApexPitwallApp(viewModel: LeagueViewModel = viewModel()) {
                             bottomNavDestinations.forEach { dest ->
                                 val selected = uiState.selectedTab == dest.tab ||
                                     (dest.tab == PitwallTab.GRID && uiState.selectedTab == PitwallTab.ANALYTICS) ||
-                                    (dest.tab == PitwallTab.OFFICE && (uiState.selectedTab == PitwallTab.ACADEMY || uiState.selectedTab == PitwallTab.MEDIA || uiState.selectedTab == PitwallTab.EXPANSION))
+                                    (dest.tab == PitwallTab.OFFICE && (uiState.selectedTab == PitwallTab.ACADEMY || uiState.selectedTab == PitwallTab.MEDIA || uiState.selectedTab == PitwallTab.EXPANSION || uiState.selectedTab == PitwallTab.TREASURY))
                                 val badgeCount = if (dest.tab == PitwallTab.OFFICE) uiState.league.pendingIncidentCount else 0
                                 val isLiveRace = dest.tab == PitwallTab.RACE && uiState.liveRacePhase is LiveRacePhase.Running
                                 NavigationBarItem(
@@ -362,6 +388,7 @@ fun ApexPitwallApp(viewModel: LeagueViewModel = viewModel()) {
                         audioMuted = audioMuted,
                         onToggleAudioMute = TelemetryAudio::toggleMute,
                         onOpenBreakawayWarRoom = { viewModel.setBreakawayWarRoomOpen(true) },
+                        onOpenFieldManual = { viewModel.setFieldManualOpen(true) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Crossfade(

@@ -97,6 +97,15 @@ fun RaceWeekendScreen(
     onGoToStewards: () -> Unit,
     onResolveLiveIncident: (String, StewardRulingType) -> Unit,
     onAdvanceNextSeason: () -> Unit,
+    onToggleAutoSteward: () -> Unit = {},
+    onRunRallyStage: (com.example.model.RallyControlAction?) -> Unit = {},
+    onApplyRallyServicePark: (Map<String, com.example.model.RallyServiceRepairPlan>) -> Unit = {},
+    onFinishRallyInstant: () -> Unit = {},
+    onAdvanceEndurance: (Int) -> Unit = {},
+    onDeployEnduranceFlag: (com.example.model.EnduranceControlFlag) -> Unit = {},
+    onRequestEnduranceService: (String) -> Unit = {},
+    onFinishEnduranceInstant: () -> Unit = {},
+    stockCarActions: StockCarActions = StockCarActions(),
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -170,11 +179,7 @@ fun RaceWeekendScreen(
     ) {
         // Circuit Dusk Banner
         item {
-            val activeTrack = when (livePhase) {
-                is LiveRacePhase.Running -> livePhase.track
-                is LiveRacePhase.Finished -> livePhase.track
-                else -> nextTrack
-            }
+            val activeTrack = when (livePhase) { is LiveRacePhase.Running -> livePhase.track; is LiveRacePhase.RallyRunning -> livePhase.track; is LiveRacePhase.EnduranceRunning -> livePhase.track; is LiveRacePhase.StockCarRunning -> livePhase.track; is LiveRacePhase.Finished -> livePhase.track; else -> nextTrack }
             Box(modifier = Modifier.fillMaxWidth().height(148.dp)) {
                 Image(painter = painterResource(id = R.drawable.img_circuit_banner), contentDescription = stringResource(R.string.circuit_banner_desc), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(colors = listOf(Slate950.copy(alpha = 0.25f), Slate950))))
@@ -188,6 +193,7 @@ fun RaceWeekendScreen(
                             accentColor = ApexRed,
                             showDot = true,
                         )
+                        if (activeTrack != null && com.example.engine.CrownJewelEngine.isCrownJewelTrack(activeTrack)) StatusBadge(label = "CROWN JEWEL", accentColor = GoldMedal)
                         if (livePhase is LiveRacePhase.Running) {
                             FlagBannerChip(flag = livePhase.currentSnapshot.trackFlag)
                             WeatherChip(weather = livePhase.currentSnapshot.weather)
@@ -235,9 +241,13 @@ fun RaceWeekendScreen(
                 onDeployFlag = onDeployFlag,
                 hapticsEnabled = hapticsEnabled,
                 onToggleHaptics = { hapticsEnabled = !hapticsEnabled },
+                onToggleAutoSteward = onToggleAutoSteward,
                 onSelectCar = { selectedDriverId = it.driverId },
             )
 
+            is LiveRacePhase.RallyRunning -> rallyWeekendSection(livePhase.weekend, { onRunRallyStage(null) }, { onRunRallyStage(it) }, onApplyRallyServicePark, onFinishRallyInstant)
+            is LiveRacePhase.EnduranceRunning -> enduranceWeekendSection(livePhase.weekend, onAdvanceEndurance, onDeployEnduranceFlag, onRequestEnduranceService, onFinishEnduranceInstant)
+            is LiveRacePhase.StockCarRunning -> stockCarWeekendSection(livePhase.weekend, stockCarActions)
             is LiveRacePhase.Finished -> finishedRaceSection(
                 livePhase = livePhase,
                 driverMap = driverMap,

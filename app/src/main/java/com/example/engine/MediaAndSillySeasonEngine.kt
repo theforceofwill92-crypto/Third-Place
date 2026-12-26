@@ -23,8 +23,12 @@ object MediaAndSillySeasonEngine {
         seed: Long = System.currentTimeMillis(),
     ): Pair<LeagueState, RichCrisisScenario?> {
         if (state.seasonComplete || state.commercial.activeRichCrisisId != null) return state to null
-        val rolled = CrisisLibrary.rollBetweenRounds(state.commercial.resolvedCrisisIds, seed = seed, chance = 0.35)
-            ?: return state to null
+        val rolled = CrisisLibrary.rollBetweenRounds(
+            resolvedIds = state.commercial.resolvedCrisisIds,
+            seed = seed,
+            chance = 0.35,
+            discipline = state.discipline,
+        ) ?: return state to null
         val updated = state.copy(
             commercial = state.commercial.copy(activeRichCrisisId = rolled.id),
             lastSavedTimestamp = System.currentTimeMillis(),

@@ -2,6 +2,7 @@ package com.example.repository
 
 import android.content.Context
 import com.example.data.StarterDatabase
+import com.example.engine.TreasuryEconomyEngine
 import com.example.model.LeagueState
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -65,10 +66,19 @@ class LeagueRepository(private val context: Context) {
             val raw = file.readText(Charsets.UTF_8)
             val parsed = adapter.fromJson(raw)
             if (parsed != null && parsed.teams.isNotEmpty() && parsed.drivers.isNotEmpty() && parsed.calendar.isNotEmpty()) {
-                parsed
+                normalizeLegacySave(parsed)
             } else null
         } catch (_: Exception) {
             null
+        }
+    }
+
+    private fun normalizeLegacySave(state: LeagueState): LeagueState {
+        val upgraded = if (state.schemaVersion < 2) state.copy(schemaVersion = 2) else state
+        return if (upgraded.commercial.treasury.regionalMarkets.isEmpty() || upgraded.commercial.treasury.financialLedger.isEmpty()) {
+            TreasuryEconomyEngine.ensureSeeded(upgraded)
+        } else {
+            upgraded
         }
     }
 
@@ -108,6 +118,9 @@ class LeagueRepository(private val context: Context) {
                     totalRounds = state.totalActiveRounds,
                     sizeBytes = file.length(),
                     lastSavedTimestamp = state.lastSavedTimestamp,
+                    eraBadge = state.startingEra.badgeCode,
+                    eraLabel = state.startingEra.shortLabel,
+                    commissionerApprovalPct = state.commissionerReputation,
                 )
             } else {
                 SaveSlotMeta(
@@ -138,7 +151,7 @@ class LeagueRepository(private val context: Context) {
             if (parsed.teams.size < 2 || parsed.drivers.isEmpty() || parsed.calendar.isEmpty()) {
                 return Result.failure(IllegalArgumentException("Save file is missing required grid or calendar records."))
             }
-            Result.success(parsed.copy(lastSavedTimestamp = System.currentTimeMillis()))
+            Result.success(normalizeLegacySave(parsed).copy(lastSavedTimestamp = System.currentTimeMillis()))
         } catch (e: Exception) {
             Result.failure(IllegalArgumentException("Invalid JSON save format: ${e.message ?: "decode error"}"))
         }

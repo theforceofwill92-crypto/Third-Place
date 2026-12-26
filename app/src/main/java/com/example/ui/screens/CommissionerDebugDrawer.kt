@@ -47,10 +47,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.CrisisLibrary
+import com.example.data.DisciplineCrisisExpansion
+import com.example.model.Discipline
 import com.example.model.IncidentSeverity
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.ApexRed
 import com.example.ui.theme.CautionAmber
+import com.example.ui.theme.FastestPurple
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SectorGreen
 import com.example.ui.theme.Slate300
@@ -150,14 +153,16 @@ fun CommissionerDebugDrawer(
                     Spacer(modifier = Modifier.height(14.dp))
                     HorizontalDivider(color = Slate800)
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text("TRIGGER ANY CRISIS (${CrisisLibrary.allScenarios.size})", style = MaterialTheme.typography.labelSmall, color = Slate400)
+                    val debugCrises = CrisisLibrary.allScenariosWithExpansion
+                    Text("TRIGGER ANY CRISIS (${debugCrises.size})", style = MaterialTheme.typography.labelSmall, color = Slate400)
                     Spacer(modifier = Modifier.height(8.dp))
 
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(CrisisLibrary.allScenarios, key = { it.id }) { scenario ->
+                        items(debugCrises, key = { it.id }) { scenario ->
+                            val disciplineTag = DisciplineCrisisExpansion.disciplineById(scenario.id)
                             val sevColor = when (scenario.severity) {
                                 IncidentSeverity.MAJOR -> ApexRed
                                 IncidentSeverity.MODERATE -> CautionAmber
@@ -190,7 +195,18 @@ fun CommissionerDebugDrawer(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        Text(scenario.category, style = MaterialTheme.typography.labelSmall, color = Slate400)
+                                        Text(
+                                            text = scenario.category,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = when (disciplineTag) {
+                                                Discipline.FORMULA -> FastestPurple
+                                                Discipline.MOTO_GP -> ApexRed
+                                                Discipline.RALLY -> CautionAmber
+                                                Discipline.ENDURANCE -> SectorGreen
+                                                Discipline.STOCK_CAR -> TelemetryCyan
+                                                else -> Slate400
+                                            },
+                                        )
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     StatusBadge(label = scenario.severity.label, accentColor = sevColor)

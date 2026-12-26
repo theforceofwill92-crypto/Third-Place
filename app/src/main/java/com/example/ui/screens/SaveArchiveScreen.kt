@@ -348,8 +348,8 @@ fun SaveArchiveScreen(
             }
         }
 
-        if (league.commercial.hallOfFame.isNotEmpty()) {
-            item { HallOfFameArchiveSection(league.commercial.hallOfFame) }
+        if (league.commercial.hallOfFame.isNotEmpty() || league.commercial.crownJewelWinners.isNotEmpty()) {
+            item { HallOfFameArchiveSection(league.commercial.hallOfFame, league.commercial.crownJewelWinners) }
         }
 
         if (league.commercial.historicMilestones.isNotEmpty()) {

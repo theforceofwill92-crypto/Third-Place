@@ -68,6 +68,7 @@ object RaceSimulationEngine {
         var hadTeamOrderDefiance = false
 
         val isWetStart = weather == WeatherCondition.RAIN || weather == WeatherCondition.STORM || weather == WeatherCondition.DAMP
+        val isCrownJewel = CrownJewelEngine.isCrownJewelTrack(track)
         val baseStops = if (settings.mandatoryTwoStop && !isWetStart) 2 else if (track.tireWearFactor * settings.tireWearMultiplier > 1.15) 2 else 1
 
         val cars = orderedQuali.mapNotNull { q ->
@@ -186,7 +187,8 @@ object RaceSimulationEngine {
                 val reliabilityRisk = (100 - car.team.reliability) / 100.0
                 val hotheadCrashMult = if (DriverEcosystem.hasTrait(car.driver, com.example.model.DriverTrait.HOTHEAD)) 1.25 else 1.0
                 val crashRisk = (car.driver.aggression / 100.0) * (if (weather.gripMultiplier < 0.9) 1.7 else 1.0) * hotheadCrashMult
-                val dnfProb = (0.0011 + reliabilityRisk * 0.0065 + crashRisk * 0.0022) * settings.mechanicalFailureRate * discMod.dnfMultiplier
+                val crownAttrMult = if (isCrownJewel) 1.18 else 1.0
+                val dnfProb = (0.0011 + reliabilityRisk * 0.0065 + crashRisk * 0.0022) * settings.mechanicalFailureRate * discMod.dnfMultiplier * crownAttrMult
                 if (lap > 1 && rng.nextDouble() < dnfProb && cars.count { it.status == "RUN" } > (if (isMotoGp) 6 else 10)) {
                     car.status = "DNF"
                     val reason = if (isMotoGp) RaceSimulationHelpers.motoGpCrashReasons.random(rng) else RaceSimulationHelpers.dnfReasons.random(rng)
@@ -307,7 +309,7 @@ object RaceSimulationEngine {
                     ),
                 )
             }
-            val rivOutcome = RivalryRaceStep.evaluateLapBattles(lap, roundNumber, trackFlag, sortedCars, rivalries, battleStreaks, triggeredRivalPairs, rng)
+            val rivOutcome = RivalryRaceStep.evaluateLapBattles(lap, roundNumber, trackFlag, sortedCars, rivalries, battleStreaks, triggeredRivalPairs, rng, isCrownJewel)
             if (rivOutcome.hadBoilingClash) hadBoilingClash = true
             rivalryEvents.addAll(rivOutcome.newEscalations)
             lapNewEvents.addAll(rivOutcome.lapEvents)

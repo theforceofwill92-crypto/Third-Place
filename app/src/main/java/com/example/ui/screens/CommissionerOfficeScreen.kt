@@ -81,6 +81,7 @@ fun CommissionerOfficeScreen(
     onSetConcession: (String, com.example.model.ConcessionTier) -> Unit = { _, _ -> },
     onToggleAtr: (Boolean) -> Unit = {},
     onToggleEngineFreeze: (Boolean) -> Unit = {},
+    onSetFinaleFormat: (com.example.model.FinaleFormat) -> Unit = {},
     onOpenAcademy: () -> Unit,
     onOpenMediaHub: () -> Unit,
     onOpenExpansion: () -> Unit,
@@ -322,6 +323,7 @@ fun CommissionerOfficeScreen(
                 onSetConcession = onSetConcession,
                 onToggleAtr = onToggleAtr,
                 onToggleEngineFreeze = onToggleEngineFreeze,
+                onSetFinaleFormat = onSetFinaleFormat,
             )
 
             else -> RulesTabContent(

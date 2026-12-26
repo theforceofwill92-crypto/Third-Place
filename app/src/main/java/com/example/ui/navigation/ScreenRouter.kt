@@ -18,6 +18,7 @@ import com.example.ui.screens.GridDirectoryScreen
 import com.example.ui.screens.PitwallHomeScreen
 import com.example.ui.screens.RaceWeekendScreen
 import com.example.ui.screens.SaveArchiveScreen
+import com.example.ui.screens.TreasuryEconomyHubScreen
 import com.example.ui.theme.Slate950
 import com.example.viewmodel.LeagueUiState
 import com.example.viewmodel.LeagueViewModel
@@ -44,20 +45,41 @@ fun ScreenRouter(
             onAdvanceNextSeason = viewModel::advanceToNextSeason,
         )
 
-        PitwallTab.RACE -> RaceWeekendScreen(
-            league = uiState.league,
-            livePhase = uiState.liveRacePhase,
-            onRunQualifying = viewModel::runQualifying,
-            onStartLiveRace = viewModel::startLiveRace,
-            onTogglePause = viewModel::togglePauseLiveRace,
-            onSetSpeed = viewModel::setLiveRaceSpeed,
-            onSkipToFlag = viewModel::skipToChequeredFlag,
-            onDeployFlag = viewModel::deployLiveFlag,
-            onAcknowledgeFinished = viewModel::acknowledgeFinishedRace,
-            onGoToStewards = { viewModel.selectTab(PitwallTab.OFFICE) },
-            onResolveLiveIncident = viewModel::resolveLiveIncident,
-            onAdvanceNextSeason = viewModel::advanceToNextSeason,
-        )
+        PitwallTab.RACE -> when (val phase = uiState.liveRacePhase) {
+            is com.example.viewmodel.LiveRacePhase.MotoGpRunning -> com.example.ui.screens.MotoGpWeekendScreen(
+                weekend = phase.weekend,
+                roundLabel = "ROUND ${uiState.league.completedRaces.size + 1}",
+                actions = com.example.ui.screens.MotoGpActions(viewModel::advanceMotoGp, viewModel::toggleMotoGpWhiteFlag, viewModel::finishMotoGpInstant),
+            )
+            is com.example.viewmodel.LiveRacePhase.FormulaRunning -> com.example.ui.screens.FormulaWeekendScreen(
+                weekend = phase.weekend,
+                roundLabel = "ROUND ${uiState.league.completedRaces.size + 1}",
+                actions = com.example.ui.screens.FormulaActions(viewModel::startFormulaFromQuali, viewModel::advanceFormula, viewModel::deployFormulaFlag, viewModel::finishFormulaInstant),
+            )
+            else -> RaceWeekendScreen(
+                league = uiState.league,
+                livePhase = phase,
+                onRunQualifying = viewModel::runQualifying,
+                onStartLiveRace = viewModel::startLiveRace,
+                onTogglePause = viewModel::togglePauseLiveRace,
+                onSetSpeed = viewModel::setLiveRaceSpeed,
+                onSkipToFlag = viewModel::skipToChequeredFlag,
+                onDeployFlag = viewModel::deployLiveFlag,
+                onAcknowledgeFinished = viewModel::acknowledgeFinishedRace,
+                onGoToStewards = { viewModel.selectTab(PitwallTab.OFFICE) },
+                onResolveLiveIncident = viewModel::resolveLiveIncident,
+                onAdvanceNextSeason = viewModel::advanceToNextSeason,
+                onToggleAutoSteward = viewModel::toggleAutoSteward,
+                onRunRallyStage = viewModel::runNextRallyStage,
+                onApplyRallyServicePark = viewModel::applyRallyServicePark,
+                onFinishRallyInstant = viewModel::finishRallyInstant,
+                onAdvanceEndurance = viewModel::advanceEnduranceTick,
+                onDeployEnduranceFlag = viewModel::deployEnduranceFlag,
+                onRequestEnduranceService = viewModel::requestEnduranceService,
+                onFinishEnduranceInstant = viewModel::finishEnduranceInstant,
+                stockCarActions = com.example.ui.screens.StockCarActions(viewModel::advanceStockCar, viewModel::deployStockCarFlag, viewModel::waveStockCarStageCaution, viewModel::executeStockCarRestart, viewModel::finishStockCarInstant),
+            )
+        }
 
         PitwallTab.GRID -> GridDirectoryScreen(
             league = uiState.league,
@@ -121,6 +143,12 @@ fun ScreenRouter(
 
         PitwallTab.ANALYTICS -> AnalyticsHubScreen(league = uiState.league)
 
+        PitwallTab.TREASURY -> TreasuryEconomyHubScreen(
+            league = uiState.league,
+            onSetPrizeModel = viewModel::setPrizeModel,
+            onLaunchInitiative = viewModel::launchGrowthInitiative,
+        )
+
         PitwallTab.OFFICE -> CommissionerOfficeScreen(
             league = uiState.league,
             onRuleIncident = viewModel::ruleOnIncident,
@@ -134,6 +162,7 @@ fun ScreenRouter(
             onSetConcession = viewModel::setTeamConcessionTier,
             onToggleAtr = viewModel::toggleAtrHandicap,
             onToggleEngineFreeze = viewModel::toggleEngineFreeze,
+            onSetFinaleFormat = viewModel::setFinaleFormat,
             onOpenAcademy = { viewModel.selectTab(PitwallTab.ACADEMY) },
             onOpenMediaHub = { viewModel.selectTab(PitwallTab.MEDIA) },
             onOpenExpansion = { viewModel.selectTab(PitwallTab.EXPANSION) },
